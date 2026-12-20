@@ -1,0 +1,62 @@
+name: Rust checks
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select stable Rust
+        run: rustup show active-toolchain
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo build --workspace --locked
+      - run: cargo test --workspace --locked
+      - run: cargo test --locked -p ai --features ollama --all-targets
+      - run: cargo clippy --locked -p ai --features ollama --all-targets -- -D warnings
+      - name: Build shared types and frontend for WebAssembly
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build -p core-types -p core-approval -p core-accounting --locked --target wasm32-unknown-unknown
+          cargo clippy --locked -p ui-app --target wasm32-unknown-unknown -- -D warnings
+          cargo xtask ui
+      - name: Check the desktop app
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo fmt -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo check --locked --no-default-features --features custom-protocol
+          cargo build --locked
+      - run: cargo xtask secrets
+      - name: Verify migrations, database constraints, authentication and workspace permissions
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          db_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$db_password"
+          export COUNCIL_DB_PASSWORD="$db_password"
+          export DATABASE_URL="postgresql://council_dev:$db_password@127.0.0.1:55432/council_dev"
+          export TEST_DATABASE_URL="$DATABASE_URL"
+          trap 'docker compose down --volumes' EXIT
+          docker compose up -d --wait db
+          cargo run --locked -p db --bin migrate
+          cargo run --locked -p db --bin migrate
+          cargo test --locked -p db --test foundation -- --ignored
+          cargo test --locked -p server --test http -- --ignored
+          cargo test --locked -p server --test auth -- --ignored --test-threads=2

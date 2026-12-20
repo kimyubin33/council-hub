@@ -1,0 +1,49 @@
+*{box-sizing:border-box}
+:root{--ease:cubic-bezier(.2,.8,.2,1);color-scheme:dark;font:14px "Segoe UI Variable","Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+body,html{width:100%;height:100%;background:transparent;overflow:hidden;margin:0;user-select:none}
+#delivery{height:184px;width:464px;position:relative;--accent:#a6ebdf}
+#delivery[data-face=urgent]{--accent:#ffc7a1}
+#delivery[data-face=joy]{--accent:#b9efc5}
+.hidden,.simple .courier,.joy,.urgent,[data-face=joy] .eyes,[data-face=joy] .calm,[data-face=urgent] .calm{display:none}
+[data-face=urgent] .urgent,[data-face=joy] .joy{display:block}
+.courier{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 7px 7px #07172b41)}
+.body{position:absolute;left:-75px;top:8px;width:164px;height:160px;background:url(body.svg) center/contain no-repeat}
+.face{position:absolute;width:64px;left:87px;top:55px;transform:rotate(-4deg)}
+.spark{position:absolute;width:30px;right:-10px;top:12px;opacity:.92}
+.arm{position:absolute;width:127px;left:49px;top:92px;height:76px;transform-origin:left 15%;background:url(arm.svg) center/100% 100% no-repeat;z-index:3}
+#glass{position:absolute;left:144px;top:34px;width:300px;height:116px;border-radius:22px;background:linear-gradient(118deg,#35465af9,#1c2738fa 65%,#172437fb);box-shadow:inset 0 0 0 1px #d6efff46,inset 0 2px 1px #fff3,0 6px 15px #07122445;overflow:hidden}
+button{border:0;font:inherit;color:#f9fbff;background:none;cursor:pointer}
+button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#open{width:100%;height:100%;text-align:left;padding:15px 19px 17px 23px;display:flex;flex-direction:column;justify-content:center}
+#open:hover{background:#9dc4ff11}
+.meta{display:flex;align-items:center;gap:6px;color:#bccde0;font-size:11px;line-height:18px}
+.meta svg,#category{color:var(--accent)}
+#category{font-size:12px;font-weight:700}
+.meta i{margin:0 3px;width:3px;height:3px;background:#a6b7c9;border-radius:50%}
+strong,#detail{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+strong{font-size:16px;line-height:24px;margin:7px 0 3px}
+#detail{font-size:13px;line-height:20px;color:#d2ddea}
+#dismiss-one{position:absolute;top:9px;right:11px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;color:#d6e2f1}
+#dismiss-one:hover{background:#f5f9ff22;color:white}
+.line{height:2px;position:absolute;left:25px;right:25px;bottom:7px;transform-origin:left;background:var(--accent);border-radius:3px;opacity:.55;animation:count 6s linear .7s both}
+#glass:hover .line{animation-play-state:paused}
+.enter .body{animation:arrive .42s var(--ease) both}
+.enter .arm{animation:offer .28s var(--ease) .42s both}
+.enter #glass{animation:pass .28s var(--ease) .42s both}
+.enter .eyes{transform-origin:32px 16px;animation:blink 3.6s ease-in-out 1s infinite}
+.enter .spark{animation:glow 2.6s ease-in-out infinite}
+.exit{animation:retreat .32s ease-in both}
+.exit .arm{animation:fold .23s ease-in both}
+.exit #glass{animation:fade .22s ease-in reverse both}
+.reduced.enter .courier,.reduced.enter #glass,.simple.enter #glass{animation:fade .3s ease-out both}
+.reduced.enter :is(.arm,.body,.eyes,.spark),.reduced.exit :is(.arm,#glass),.reduced .line{animation:none}
+.reduced.exit,.simple.exit{animation:fade .32s ease-in reverse both}
+@keyframes arrive{0%{transform:translateX(-105px) rotate(-10deg)}80%{transform:translateX(3px) rotate(1deg)}100%{transform:none}}
+@keyframes offer{from{opacity:0;transform:scaleX(.15) rotate(25deg)}to{opacity:1;transform:none}}
+@keyframes pass{from{opacity:0;transform:translate(-81px,8px) scale(.93)}to{opacity:1;transform:none}}
+@keyframes fold{to{opacity:0;transform:scaleX(.1)}}
+@keyframes retreat{to{transform:translateX(-147px);opacity:0}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes glow{50%{opacity:.38;transform:translateY(-3px)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes count{to{transform:scaleX(0)}}

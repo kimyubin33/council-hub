@@ -1,0 +1,28 @@
+name: Windows preview packages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and package the Windows preview
+        shell: pwsh
+        run: |
+          rustup target add wasm32-unknown-unknown
+          ./scripts/package-windows.ps1
+      - name: Save unsigned test packages for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: council-hub-windows-x64
+          path: target/windows-preview/*
+          if-no-files-found: error
+          retention-days: 7

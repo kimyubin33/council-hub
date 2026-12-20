@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>학생회 업무실</title>
+  <link rel="stylesheet" href="screen.css">
+  <link rel="icon" href="icon.png">
+  <script type="module" src="boot.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true">
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 7V4h8l2 3h10v13H2z M2 10h20"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6"/></symbol>
+    <symbol id="i-bin" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></symbol>
+    <symbol id="i-lines" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v6h-6 M20 11a8.5 8.5 0 1 0-2 7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 4h6v8H4z M14 4h6v5h-6z M4 16h6v4H4z M14 13h6v7h-6z"/></symbol>
+    <symbol id="i-reviews" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 14l3 3 5-6"/></symbol>
+    <symbol id="i-rooms" viewBox="0 0 24 24"><path d="M21 11.5a9 8.5 0 0 1-9 8.5q-2 0-4-.8l-5 1.3 1.3-4.6A9 8.5 0 1 1 21 11.5 M8.5 12h.1m3.4 0h.1m3.4 0h.1"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M3 6q0-1 1-1h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1Z M7 3v4m10-4v4M3 10h18 M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1"/></symbol>
+    <symbol id="i-finance" viewBox="0 0 24 24"><path d="M20 8H5a2.5 2.5 0 0 1 0-5h13v5M2.5 5.5V18a3 3 0 0 0 3 3H20V8M21 12h-5a2.5 2.5 0 1 0 0 5h5z"/></symbol>
+    <symbol id="i-ai" viewBox="0 0 24 24"><path d="M10 3q.9 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6M19 16v4m-2-2h4"/></symbol>
+    <symbol id="i-rules" viewBox="0 0 24 24"><path d="M3 4q4-1 9 2 5-3 9-2v15q-5-1-9 2-5-3-9-2z M12 6v15"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 11q0-7 7-7t7 7v3l2 4H3l2-4z M10 21q2 1.5 4 0M12 2v2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M18.5 10.5a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM16 16l5.5 5.5"/></symbol>
+    <symbol id="i-records" viewBox="0 0 24 24"><path d="M3 4h18v5H3z M5 9v11h14V9 M10 13h4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><path d="M8 8V4h12v12h-4M4 8h12v12H4Z"/></symbol>
+    <symbol id="i-paper" viewBox="0 0 24 24"><path d="M14 2.5H6a1 1 0 0 0-1 1v17a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 12h6m-6 4h6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 2"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 6q0-1 1-1h16q1 0 1 1v12q0 1-1 1H4q-1 0-1-1ZM4 6l8 6 8-6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></symbol>
+    <symbol id="i-hide" viewBox="0 0 24 24"><path d="M3 3l18 18M9 5q7-2 13 7l-3 4m-3 2q-7 4-14-6l4-5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 5 2.3Q12 13 12 14m0 3h.1"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM14 5v14"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M5 9h16M3 15h16M10 3 7 21M17 3l-3 18"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><path d="M6 20 20 6M13 20l7-7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  </svg>
+  <div id="shell" class="signed-out">
+    <header id="topbar">
+      <div id="drag" aria-hidden="true"></div>
+      <div class="app-name"><img src="icon.png" alt="" width="26" height="26">학생회 업무실</div>
+      <div id="bar-menu" hidden>
+        <strong id="page-title"></strong>
+        <span id="mode" class="tag"></span>
+        <button id="search-open" title="검색 (Ctrl+K)" aria-label="검색"><svg aria-hidden="true"><use href="#i-search"/></svg><span>검색</span><kbd>Ctrl K</kbd></button>
+        <button id="go-records"><svg aria-hidden="true"><use href="#i-records"/></svg>공식 기록</button>
+        <button type="button" id="toggle-panel" class="icon" title="오른쪽 패널 전환" aria-label="오른쪽 패널 전환" ><svg aria-hidden="true"><use href="#i-panel"/></svg></button>
+      </div>
+      <button type="button" id="help" class="icon" title="도움말" aria-label="도움말" ><svg aria-hidden="true"><use href="#i-help"/></svg></button>
+      <div id="window-buttons" hidden>
+        <button type="button" id="minimize" class="icon" title="최소화" aria-label="최소화" ><svg aria-hidden="true"><use href="#i-min"/></svg></button><button type="button" id="maximize" class="icon" title="최대화" aria-label="최대화" ><svg aria-hidden="true"><use href="#i-max"/></svg></button><button type="button" id="close" class="icon" title="닫기" aria-label="닫기" ><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </header>
+    <div id="switching" class="empty loading" role="status" hidden>임기와 방 목록을 확인하고 있습니다.</div>
+    <main id="entrance">
+      <form id="login" class="glass" novalidate autocomplete="off">
+        <img class="emblem" src="icon.png" alt="" width="52" height="52">
+        <h1 id="login-title">학생회 업무실</h1>
+        <p id="login-desc">서버 연결 전에도 체험 모드를 이용할 수 있어요.</p>
+        <div id="credentials">
+          <label for="email">이메일</label>
+          <div class="field"><svg aria-hidden="true"><use href="#i-mail"/></svg><input id="email" type="email" placeholder="이메일 주소" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="username" required></div>
+          <label for="password">비밀번호</label>
+          <div class="field"><svg aria-hidden="true"><use href="#i-key"/></svg><input id="password" type="password" placeholder="비밀번호" maxlength="1024" autocomplete="current-password" required><button type="button" id="show-password" class="icon" title="비밀번호 표시" aria-label="비밀번호 표시" ><svg aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+        </div>
+        <div id="second-factor" hidden>
+          <label for="code">인증번호</label>
+          <div class="field"><svg aria-hidden="true"><use href="#i-key"/></svg><input id="code" type="text" inputmode="numeric" placeholder="6자리 인증번호" maxlength="6" autocomplete="one-time-code"></div>
+        </div>
+        <p id="login-error" role="alert" hidden></p>
+        <button class="primary" type="submit" id="submit">로그인</button>
+        <button class="text-button" id="demo" type="button">체험 모드로 둘러보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button class="text-button" id="back" type="button" hidden>로그인으로 돌아가기</button>
+      </form>
+    </main>
+    <aside id="rail" aria-label="주 메뉴" hidden>
+      <button id="brand" title="현황" aria-label="현황"><img src="icon.png" width="48" height="48" alt=""></button>
+      <nav id="nav"></nav>
+      <div class="bottom"><button type="button" id="bell" class="icon" title="알림" aria-label="알림" aria-controls="alerts" aria-expanded="false"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="alert-count" aria-hidden="true" hidden></span></button><button id="account" title="내 계정" aria-label="내 계정"></button></div>
+    </aside>
+    <div id="sync-strip" role="status" hidden><span id="sync-message"></span><button id="sync-now">다시 연결</button><button id="sync-hide">닫기</button></div>
+    <section id="space" hidden>
+      <nav id="list" aria-label="하위 메뉴" hidden></nav>
+      <main id="content" tabindex="-1"></main>
+      <aside id="inspector" aria-label="오른쪽 패널" hidden></aside>
+      <aside id="alerts" class="glass" aria-labelledby="alerts-title" hidden>
+        <div class="row">
+          <h2 id="alerts-title">알림</h2>
+          <button type="button" class="icon" id="alerts-refresh" aria-label="알림 새로고침" title="새로고침"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button>
+          <button type="button" class="icon" id="alerts-close" aria-label="알림 패널 닫기"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div id="alerts-status" role="status"></div>
+        <div id="alerts-list"></div>
+      </aside>
+      <button id="alert-toast" type="button" aria-live="polite" hidden></button>
+    </section>
+    <button id="resize" aria-label="창 크기 조절" title="창 크기 조절" tabindex="-1" hidden><svg aria-hidden="true"><use href="#i-grip"/></svg></button>
+    <p id="boot-error" role="alert" hidden>화면을 불러오지 못했습니다. 앱을 다시 실행해 주세요.</p>
+    <button id="warning" type="button" title="알림 닫기" aria-label="알림 닫기" aria-live="assertive" hidden></button>
+    <dialog id="modal" class="glass" aria-labelledby="dialog-title">
+      <div class="row"><h2 id="dialog-title"></h2><button type="button" id="dismiss" class="icon" title="닫기" aria-label="닫기" ><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <div id="dialog-body"></div>
+    </dialog>
+  </div>
+</body>
+</html>

@@ -1,0 +1,42 @@
+[package]
+name = "server"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+ai = { path = "../ai" }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+futures-util = "0.3"
+tokio-stream = "0.1"
+unicode-normalization = "0.1"
+object_store = { version = "0.12", features = ["aws"] }
+async-trait = "0.1"
+argon2.workspace = true
+axum = { workspace = true, features = ["ws"] }
+core-types.workspace = true
+core-accounting = { path = "../core-accounting" }
+core-approval = { path = "../core-approval" }
+data-encoding.workspace = true
+db.workspace = true
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx = { workspace = true, features = ["json","time"] }
+time = { version = "0.3", default-features = false }
+tokio = { workspace = true, features = ["net", "signal", "sync", "time"] }
+totp-rs.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid = { workspace = true, features = ["v7"] }
+krilla = { version = "0.6", default-features = false, features = ["simple-text"] }
+rust_xlsxwriter = "0.90"
+ttf-parser = "0.25"
+zip = { version = "4.6", default-features = false }
+
+[dev-dependencies]
+tokio-tungstenite = "0.29"
+tower.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,162 @@
+﻿# Local Windows walkthrough. Never connect to a database supplied by the caller.
+[CmdletBinding()]
+param(
+    [ValidateSet('planning1','planning2','pr1','pr2','sports1','sports2','finance1','finance2','president','vice')]
+    [string] $Account = 'planning1',
+    [switch] $ReviewWalkthrough,
+    [switch] $SettingsWalkthrough,
+    [string] $PostgresRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'target\pgsql')
+)
+
+$ErrorActionPreference = 'Stop'
+if ($env:OS -ne 'Windows_NT' -or $env:COUNCIL_ENV -eq 'production') {
+    throw 'Windows 개발 환경에서만 실행할 수 있습니다.'
+}
+$project = Split-Path -Parent $PSScriptRoot
+$serverExe = Join-Path $project 'target\debug\server.exe'
+$migrateExe = Join-Path $project 'target\debug\migrate.exe'
+$desktopExe = Join-Path $project 'target\desktop\debug\council-desktop.exe'
+foreach ($exe in @($serverExe, $migrateExe, $desktopExe)) {
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+        throw '먼저 cargo build --locked -p server -p db 및 cargo xtask desktop --build-only 명령을 실행하세요.'
+    }
+}
+$pg = (Resolve-Path -LiteralPath $PostgresRoot).Path
+if ((& (Join-Path $pg 'bin\initdb.exe') --version) -notmatch 'PostgreSQL\) 18\.') {
+    throw 'PostgreSQL 18이 필요합니다. -PostgresRoot 옵션으로 설치 폴더를 지정하세요.'
+}
+
+function New-CouncilTestSecret {
+    $bytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    return [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+}
+
+function Get-CouncilTestPort {
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    try { return $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+}
+
+# Generate our own directory, restore caller settings, and stop only our own processes.
+$previous = @{}
+foreach ($name in @('DATABASE_URL','TEST_DATABASE_URL','PGPASSWORD','COUNCIL_DB_PASSWORD','COUNCIL_TOTP_KEY',
+                    'COUNCIL_BIND','COUNCIL_ENV','COUNCIL_ORG_ID','COUNCIL_SERVER_URL')) {
+    $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+$tempParent = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
+$leaf = 'council-try-' + [Guid]::NewGuid().ToString('N')
+$work = Join-Path $tempParent $leaf
+$server = $null
+$postgres = $null
+$encoding = [Console]::OutputEncoding
+New-Item -ItemType Directory -Path $work | Out-Null
+Push-Location -LiteralPath $work
+try {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
+    Write-Host '이 창을 열어 두세요. 임시 시험 계정 10개와 방 7개를 준비하고 있습니다.'
+    # initdb on Windows may pass a non-ASCII share path to UTF-8 PostgreSQL in the system code page.
+    if ($pg -match '[^\x00-\x7F]') {
+        $copy = Join-Path $work 'pgsql'
+        New-Item -ItemType Directory -Path $copy | Out-Null
+        foreach ($part in @('bin','lib','share')) {
+            Copy-Item -LiteralPath (Join-Path $pg $part) -Destination $copy -Recurse
+        }
+        $pg = $copy
+    }
+    $bin = Join-Path $pg 'bin'
+    $pw = New-CouncilTestSecret
+    $pwFile = Join-Path $work 'pw'
+    [IO.File]::WriteAllText($pwFile, $pw)
+    & (Join-Path $bin 'initdb.exe') -D data -U council_test --pwfile=pw -A scram-sha-256 --locale=C -E UTF8 --no-sync | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw '임시 PostgreSQL 초기화에 실패했습니다.' }
+    Remove-Item -LiteralPath $pwFile
+    $port = Get-CouncilTestPort
+    $postgres = Start-Process -FilePath (Join-Path $bin 'postgres.exe') -ArgumentList @('-D','data','-h','127.0.0.1','-p',$port) -WorkingDirectory $work -RedirectStandardError (Join-Path $work 'pg.log') -WindowStyle Hidden -PassThru
+    $pidFile = Join-Path $work 'data\postmaster.pid'
+    for ($i = 0; $i -lt 150; $i++) {
+        if ($postgres.HasExited) { throw '임시 PostgreSQL이 중지됐습니다.' }
+        if ((Test-Path -LiteralPath $pidFile) -and (Get-Content -LiteralPath $pidFile -Tail 1) -match '^ready') { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($i -eq 150) { throw '임시 PostgreSQL 시작 시간이 초과됐습니다.' }
+
+    $env:COUNCIL_ENV = 'development'
+    $env:DATABASE_URL = "postgresql://council_test:$pw@127.0.0.1:$port/postgres?sslmode=disable"
+    & $migrateExe | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw '마이그레이션을 적용하지 못했습니다.' }
+    $env:COUNCIL_TOTP_KEY = New-CouncilTestSecret
+    $seedCommand = if ($SettingsWalkthrough) { 'seed-settings' } else { 'seed' }
+    $json = & $serverExe $seedCommand
+    if ($LASTEXITCODE -ne 0) { throw '시험 자료를 만들지 못했습니다.' }
+    $seed = ($json -join [Environment]::NewLine) | ConvertFrom-Json
+    $user = $seed.accounts | Where-Object email -eq "$Account@example.test"
+    if (-not $user) { throw '시험 계정을 찾지 못했습니다.' }
+
+    $env:COUNCIL_BIND = '127.0.0.1:0'
+    $log = Join-Path $work 'server.log'
+    $server = Start-Process -FilePath $serverExe -WorkingDirectory $work -RedirectStandardError $log -WindowStyle Hidden -PassThru
+    $env:DATABASE_URL = $null
+    $env:COUNCIL_TOTP_KEY = $null
+    for ($i = 0; $i -lt 100; $i++) {
+        if ($server.HasExited) { throw '시험 서버가 중지됐습니다.' }
+        $line = Get-Content -LiteralPath $log -First 1 -Encoding UTF8
+        if ($line -and $line.EndsWith('}')) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($i -eq 100) { throw '시험 서버 시작 시간이 초과됐습니다.' }
+    $bind = ($line | ConvertFrom-Json).fields.bind
+    if ($bind -notmatch '^127\.0\.0\.1:\d+$') { throw '시험 서버 주소를 확인하지 못했습니다.' }
+    $env:COUNCIL_SERVER_URL = "http://$bind"
+    $env:COUNCIL_ORG_ID = $seed.org_id
+    $ready = Invoke-RestMethod -Uri "http://$bind/api/v1/ready" -TimeoutSec 5
+    if ($ready.status -ne 'ready') { throw '시험 서버가 준비되지 않았습니다.' }
+    # Show only explicitly selected, disposable accounts from this new DB.
+    $examples = @($user)
+    if ($ReviewWalkthrough -or $SettingsWalkthrough) {
+        $logins = @('president','vice')
+        if ($ReviewWalkthrough) { $logins = @('planning1') + $logins }
+        if ($SettingsWalkthrough) { $logins = @('admin') + $logins }
+        $examples = foreach ($loginName in $logins) {
+            $seed.accounts | Where-Object email -eq "$loginName@example.test"
+        }
+    }
+    foreach ($example in $examples) {
+        Write-Host "계정  $($example.name)"
+        Write-Host "이메일  $($example.email)"
+        Write-Host "임시 비밀번호  $($example.password)"
+        if ($example.totp_required) {
+            $secret = [regex]::Match($example.otpauth_url, '[?&]secret=([A-Z2-7]+)').Groups[1].Value
+            Write-Host "인증 앱에 수동 등록할 시험용 키  $secret"
+        }
+    }
+    Write-Host '앱 창을 닫으면 시험 자료와 서버를 정리합니다.'
+    $desktop = Start-Process -FilePath $desktopExe -WorkingDirectory $project -PassThru
+    $desktop.WaitForExit()
+    if ($desktop.ExitCode -ne 0) { throw '앱이 정상적으로 종료되지 않았습니다.' }
+}
+finally {
+    [Console]::OutputEncoding = $encoding
+    foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
+    Pop-Location
+    if ($server -and -not $server.HasExited) {
+        Stop-Process -InputObject $server
+        $server.WaitForExit()
+    }
+    if ($postgres -and -not $postgres.HasExited) {
+        & (Join-Path $bin 'pg_ctl.exe') -D (Join-Path $work 'data') -m fast -w stop | Out-Null
+        if (-not $postgres.WaitForExit(5000)) { throw "임시 DB가 실행 중이라 폴더를 보존했습니다. $work" }
+    }
+    $item = Get-Item -LiteralPath $work -Force
+    if ($item.Parent.FullName -ne $tempParent.TrimEnd('\') -or $item.Name -ne $leaf -or
+        $leaf -notmatch '^council-try-[0-9a-f]{32}$' -or (Resolve-Path -LiteralPath $work).Path -ne $work -or
+        ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        (Get-ChildItem -LiteralPath $work -Recurse -Force -Attributes ReparsePoint) -or
+        (Test-Path -LiteralPath (Join-Path $work 'data\postmaster.pid'))) {
+        throw "임시 경로를 확인할 수 없어 폴더를 보존했습니다. $work"
+    }
+    Remove-Item -LiteralPath $work -Recurse -ErrorAction Stop
+    Write-Host '시험 환경을 정리했습니다.'
+}

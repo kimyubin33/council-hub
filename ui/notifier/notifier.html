@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="notifier.css">
+<script type="module" src="boot.js"></script>
+<title>학생회 알림</title>
+</head>
+<body id="notifier-view">
+<main id="delivery" class="hidden">
+  <div class="courier" aria-hidden="true">
+    <div class="body">
+      <svg class="face" viewBox="0 0 64 49" fill="none">
+        <g class="eyes" fill="#f6fffe">
+          <ellipse cx="19" cy="16" rx="6.8" ry="10"/><ellipse cx="48" cy="15" rx="6.4" ry="9.6"/>
+          <g fill="#122337"><ellipse cx="21" cy="17" rx="3.4" ry="6.4"/><ellipse cx="50" cy="16" rx="3.3" ry="6.2"/></g>
+          <circle cx="22" cy="14" r="1.7"/><circle cx="51" cy="13" r="1.7"/>
+        </g>
+        <g class="calm" stroke="#cce8ef" stroke-width="2.3" stroke-linecap="round"><path d="M29 29Q34 34 39 28"/></g>
+        <g class="urgent"><path d="M11 6L22 2M44 2L55 5" stroke="#f6fffe" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="35" cy="32" rx="4" ry="5" fill="#ffd6bf"/></g>
+        <g class="joy" stroke-linecap="round">
+          <path d="M11 19Q17 4 25 18M41 18Q47 4 55 17" stroke="#f4ffff" stroke-width="4"/>
+          <path d="M27 26Q35 28 42 25C40 39 30 39 27 26" fill="#ffc1ae"/>
+        </g>
+        <g opacity=".7" fill="#ffbca5"><ellipse cx="10" cy="29" rx="5.5" ry="2.7"/><ellipse cx="55" cy="28" rx="5" ry="2.5"/></g>
+      </svg>
+      <svg class="spark" viewBox="0 0 36 36"><path d="M15 1Q16 14 27 14Q16 15 15 27Q14 15 3 14Q14 14 15 1M28 20Q28 26 35 27Q28 28 28 34Q27 28 21 27Q27 26 28 20" fill="#f9db9c"/></svg>
+    </div>
+    <div class="arm"></div>
+  </div>
+  <section id="glass" aria-live="polite">
+    <button id="open" type="button">
+      <span class="meta"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="glyph"/></svg><span id="category"></span><i></i>학생회 업무실</span>
+      <strong id="headline"></strong><span id="detail"></span>
+      <span class="line"></span>
+    </button>
+    <button type="button" id="dismiss-one" aria-label="알림 닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+  </section>
+</main>
+<span hidden id="boot-error"></span>
+</body>
+</html>

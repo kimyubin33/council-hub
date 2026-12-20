@@ -1,0 +1,53 @@
+{
+  "productName": "학생회 업무실",
+  "version": "0.1.0-alpha.1",
+  "identifier": "org.council.workroom",
+  "build": {
+    "frontendDist": "../../../dist",
+    "beforeBuildCommand": "cargo xtask ui",
+    "beforeDevCommand": "cargo xtask ui --dev"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "windows": [{
+      "label": "main",
+      "title": "학생회 업무실",
+      "width": 1440,
+      "height": 900,
+      "minWidth": 1100,
+      "minHeight": 700,
+      "center": true,
+      "decorations": false,
+      "resizable": true,
+      "dragDropEnabled": false,
+      "transparent": true,
+      "shadow": true,
+      "backgroundColor": "#00000000"
+    }, {
+      "label": "notifier",
+      "url": "notifier.html",
+      "title": "학생회 알림",
+      "width": 464,
+      "height": 184,
+      "visible": false,
+      "focus": false,
+      "focusable": false,
+      "alwaysOnTop": true,
+      "skipTaskbar": true,
+      "resizable": false,
+      "decorations": false,
+      "shadow": false,
+      "transparent": true,
+      "dragDropEnabled": false,
+      "backgroundColor": "#00000000"
+    }],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; frame-src blob:; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.png", "icons/icon.ico"]
+  }
+}

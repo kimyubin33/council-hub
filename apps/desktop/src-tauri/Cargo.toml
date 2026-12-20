@@ -1,0 +1,38 @@
+[package]
+name = "council-desktop"
+version = "0.1.0-alpha.1"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ai = { path = "../../../crates/ai", optional = true, features = ["ollama"] }
+desktop-visibility = {path="visibility"}
+client-core = { path = "../../../crates/client-core" }
+http = "1"
+core-types = { path = "../../../crates/core-types" }
+tauri = { version = "2", features = ["macos-private-api"] }
+tauri-runtime = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["sync", "time", "macros"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+data-encoding = "2"
+windows = { version = "0.62", features = ["Media_Ocr", "Globalization", "Graphics_Imaging", "Storage_Streams", "Foundation"] }
+
+[features]
+default = ["custom-protocol", "local-ai"]
+local-ai = ["dep:ai"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev]
+debug = 0
+
+[lints.rust]
+unsafe_code = "forbid"

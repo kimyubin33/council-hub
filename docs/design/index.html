@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>학생회 업무실 · 화면 시안</title>
+  <link rel="stylesheet" href="screen.css">
+  <script src="articles.js" defer></script>
+  <script src="preview.js" defer></script>
+</head>
+<body>
+  <div id="shell">
+    <aside id="rail" aria-label="주 메뉴">
+      <button data-page="home" class="brand" aria-label="학생회 현황">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M7 29 23 11l6 7L19 29l6 7h-9z" fill="#243856"/>
+          <path d="M19 29 34 12l7 8-15 17z" fill="#56739a"/>
+          <path d="M19 29 29 18l6 8-9 11z" fill="#1f304a" opacity=".7"/>
+        </svg>
+      </button>
+      <nav id="nav"></nav>
+      <div id="foot"></div>
+    </aside>
+    <header id="top"></header>
+    <main id="screen" tabindex="-1"></main>
+  </div>
+  <dialog id="panel" aria-labelledby="detail-title"></dialog>
+  <dialog id="popup" aria-labelledby="popup-title"></dialog>
+  <div role="status" id="notice"></div>
+  <noscript>화면 시안의 메뉴를 전환하려면 브라우저에서 스크립트를 허용해 주세요.</noscript>
+</body>
+</html>

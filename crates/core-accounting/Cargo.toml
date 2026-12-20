@@ -1,0 +1,19 @@
+[package]
+name = "core-accounting"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+core-approval = { path = "../core-approval" }
+core-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+time = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "core-types"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+uuid.workspace = true
+
+# Browsers only consume UUIDs. Generation belongs to native code.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+uuid = { workspace = true, features = ["v7"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "db"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+ai = { path = "../ai" }
+async-trait = "0.1"
+core-accounting = { path = "../core-accounting" }
+core-types.workspace = true
+sqlx = { workspace = true, features = ["time"] }
+time = { version = "0.3", default-features = false }
+tokio.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+core-approval = { path = "../core-approval" }
+futures-util = "0.3"
+serde_json.workspace = true
+
+[lints]
+workspace = true

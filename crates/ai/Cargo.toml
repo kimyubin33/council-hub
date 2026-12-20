@@ -1,0 +1,29 @@
+[package]
+name = "ai"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+ollama = ["dep:reqwest", "dep:serde_json", "dep:time", "tokio/time"]
+
+[[example]]
+name = "local_eval"
+required-features = ["ollama"]
+
+[dependencies]
+async-trait = "0.1"
+core-types.workspace = true
+futures-util = "0.3"
+reqwest = { version = "0.12", optional = true, default-features = false, features = ["json"] }
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+thiserror = "2"
+time = { version = "0.3", default-features = false, optional = true }
+tokio = { version = "1", features = ["sync", "macros"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["time", "net", "io-util"] }
+
+[lints]
+workspace = true

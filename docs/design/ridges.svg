@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 220" preserveAspectRatio="xMaxYMid slice">
+  <defs>
+    <radialGradient id="sky" cx=".7" cy=".66" r=".68"><stop stop-color="#849eba"/><stop offset=".44" stop-color="#435975"/><stop offset="1" stop-color="#1c2635"/></radialGradient>
+    <radialGradient id="light"><stop stop-color="#edf8fd" stop-opacity=".6"/><stop offset=".35" stop-color="#d8eefb" stop-opacity=".19"/><stop offset="1" stop-color="#9dcdff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#293852"/><stop offset="1" stop-color="#a8c3dc"/></linearGradient>
+    <linearGradient id="near" x2="0" y2="1"><stop stop-color="#182434"/><stop offset=".78" stop-color="#3b526e"/><stop offset="1" stop-color="#1b2432"/></linearGradient>
+    <filter id="wash" x="-10%" width="120%" y="-20%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".036 .076" numOctaves="4" seed="47" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="23" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".59" numOctaves="3" stitchTiles="stitch"/></filter>
+    <filter id="haze"><feGaussianBlur stdDeviation="8 3"/></filter>
+    <path id="bird" d="M0 0q8 -2 12 4q5 -8 13 -7q-8 1 -12 10Q8 1 0 0" fill="#1b2a40"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1320v220H0z"/>
+  <circle cx="930" cy="83" r="119" fill="url(#light)"/>
+  <circle cx="930" cy="83" r="28" fill="#e1edf5"/>
+  <g fill="#deecfb" filter="url(#haze)" opacity=".34">
+    <path d="m707 81 265 10 141-8-171 15zM870 69l118 2 51 5zM595 129l254-12-102 17z"/>
+  </g>
+  <g filter="url(#wash)">
+    <path fill="#9bb1c7" opacity=".5" d="m360 154 108-53 31 5 50-30 46 16 43-24 39 12 33-26 22 12 8-3 50 32 32 4 18 14 18-5 31 12 75-20 28 8 38-18 34 2 79-39 72 43 135-55v204H340z"/>
+    <path fill="url(#mist)" opacity=".78" d="m360 89 108 8 62 30 51-23 51-11 64 31 18-3 31 12 56-42 21 3 26-14 30 19 16 3 21 20 17 4 37 12 33-18 28-5 72-42 24 4 43-13 85 23 55-14 84 18v151H330z"/>
+    <path fill="url(#mist)" d="M250 153 494 92l51-5 25-27 32 12 59 40 49 1 95 44 57-4 31-16 26 7 50-26 28 4 10-15 30-7 22-15 33 10 38-31 10-1 27-29 34 17 19 19 52 20 97 25v120H280z"/>
+    <path fill="#c7daef" opacity=".34" filter="url(#haze)" d="m478 127 221-6 164 34 225-43 167 26-223-2-141 49-187-34z"/>
+    <path fill="url(#near)" d="M317 112 549 83l16 4 47 36 32-8 12-16 28-10 37 31 43 12 59 27 43 1 31 11 93-16 76-22 49-23 18-17 44-8 44-33 22 4 17-16 71-43v250H317z"/>
+    <path fill="#15202e" opacity=".79" d="m236 125 298-15 35 15 31-6 39 7 29 21 82 13 66 23 96 5 111-35 39 1 53-19 27-18 31 1 78-45 14 2 74-35v207H200z"/>
+    <path fill="#111a26" d="m287 119 294 31 39-4 46 16 73 19 34-3 47 16 96 18 113-33 55-5 33-17 36-4 27-8 68-37 27-1 65-34v171H287z"/>
+  </g>
+  <g opacity=".82">
+    <use href="#bird" transform="translate(814 64) rotate(9) scale(.7)"/>
+    <use href="#bird" transform="translate(842 53) rotate(-12) scale(.49)"/>
+    <use href="#bird" transform="translate(793 55) rotate(8) scale(.35)"/>
+  </g>
+  <path filter="url(#paper)" opacity=".17" d="M0 0h1320v220H0z" style="mix-blend-mode:soft-light"/>
+</svg>

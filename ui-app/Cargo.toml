@@ -1,0 +1,41 @@
+[package]
+name = "ui-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+core-types.workspace = true
+core-accounting = { path = "../crates/core-accounting" }
+data-encoding.workspace = true
+core-approval = { path = "../crates/core-approval" }
+serde.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+time = { version = "0.3", default-features = false }
+serde_json.workspace = true
+zip = { version = "4.6", default-features = false }
+calamine = "0.31"
+csv = "1.3"
+encoding_rs = "0.8"
+
+[dev-dependencies]
+scraper = { version = "0.29", default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+serde-wasm-bindgen = "0.6"
+web-sys = { version = "0.3", features = [
+    "Window", "Document", "Element", "Event", "EventTarget", "Node", "NodeList",
+    "DomTokenList", "HtmlElement", "HtmlInputElement", "HtmlDialogElement",
+    "KeyboardEvent", "MouseEvent", "MediaQueryList", "HtmlFormElement","DragEvent","DataTransfer",
+    "HtmlTextAreaElement", "HtmlSelectElement", "Crypto", "Navigator", "Clipboard",
+    "File", "Blob", "BlobPropertyBag", "Url", "FileList", "HtmlAnchorElement", "HtmlButtonElement",
+] }
+
+[lints]
+workspace = true

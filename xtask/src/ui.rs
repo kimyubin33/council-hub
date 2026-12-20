@@ -1,0 +1,91 @@
+//! Build the webview payload without a package manager or a global CLI.
+use std::{env, error::Error, fs, path::PathBuf, process::Command};
+
+const TARGET: &str = "wasm32-unknown-unknown";
+const BOOT: &str = r#"import start from "./ui_app.js";
+start({ module_or_path: "./ui_app_bg.wasm" }).catch(() => {
+    document.getElementById("boot-error").hidden = false;
+});
+"#;
+
+fn project() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn cargo() -> Command {
+    let mut command = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    command.current_dir(project());
+    command
+}
+
+pub fn build(dev: bool) -> Result<(), Box<dyn Error>> {
+    let root = project();
+    let output = root.join("dist");
+    let profile = if dev { "debug" } else { "release" };
+    let mut build = cargo();
+    build
+        .args([
+            "build", "--locked", "-p", "ui-app", "--lib", "--target", TARGET,
+        ])
+        .env("CARGO_PROFILE_RELEASE_STRIP", "false")
+        .env("CARGO_TARGET_DIR", root.join("target"));
+    if !dev {
+        build.arg("--release");
+    }
+    if !build.status()?.success() {
+        return Err("Wasm build failed. Check rustup target add wasm32-unknown-unknown".into());
+    }
+    let binary = root
+        .join("target")
+        .join(TARGET)
+        .join(profile)
+        .join("ui_app.wasm");
+    fs::create_dir_all(&output)?;
+    wasm_bindgen_cli_support::Bindgen::new()
+        .web(true)?
+        .typescript(false)
+        .debug(dev)
+        .input_path(binary)
+        .generate(&output)?;
+    fs::write(output.join("boot.js"), BOOT)?;
+    // Only ship application assets. The independent storyboard stays outside the webview.
+    for asset in ["index.html", "screen.css", "ink.svg", "landscape.svg"] {
+        fs::copy(root.join("ui/app").join(asset), output.join(asset))?;
+    }
+    for asset in ["notifier.html", "notifier.css", "body.svg", "arm.svg"] {
+        fs::copy(root.join("ui/notifier").join(asset), output.join(asset))?;
+    }
+    fs::copy(
+        root.join("docs/design/ridges.svg"),
+        output.join("ridges.svg"),
+    )?;
+    fs::copy(
+        root.join("apps/desktop/src-tauri/icons/icon.png"),
+        output.join("icon.png"),
+    )?;
+    println!("Built dist/index.html ({profile})");
+    Ok(())
+}
+
+pub fn desktop(build_only: bool) -> Result<(), Box<dyn Error>> {
+    build(true)?;
+    let action = if build_only { "build" } else { "run" };
+    let status = cargo()
+        .args([
+            action,
+            "--locked",
+            "--manifest-path",
+            "apps/desktop/src-tauri/Cargo.toml",
+        ])
+        .env("CARGO_TARGET_DIR", project().join("target/desktop"))
+        .env_remove("DATABASE_URL")
+        .env_remove("TEST_DATABASE_URL")
+        .env_remove("PGPASSWORD")
+        .env_remove("COUNCIL_DB_PASSWORD")
+        .env_remove("COUNCIL_TOTP_KEY")
+        .status()?;
+    if !status.success() {
+        return Err("Desktop app failed".into());
+    }
+    Ok(())
+}
