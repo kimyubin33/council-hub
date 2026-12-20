@@ -35,7 +35,7 @@ const BUSY: &str = "모델을 받고 있습니다. 완료하거나 중단한 후
 const CONFIG: &str = "이 기기의 모델 설정을 읽거나 저장할 수 없습니다.";
 const CHANGED: &str = "선택한 모델이 변경되었습니다. 다시 확인하세요.";
 
-fn read_model(path: &Path) -> Result<Variant, &'static str> {
+pub(crate) fn read_model(path: &Path) -> Result<Variant, &'static str> {
     match fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| CONFIG),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Variant::default()),

@@ -8,7 +8,7 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-ai = { path = "../../../crates/ai", optional = true, features = ["ollama"] }
+ai = { path = "../../../crates/ai" }
 desktop-visibility = {path="visibility"}
 client-core = { path = "../../../crates/client-core" }
 http = "1"
@@ -35,7 +35,7 @@ tauri = { version = "2", features = ["test"] }
 
 [features]
 default = ["custom-protocol", "local-ai"]
-local-ai = ["dep:ai"]
+local-ai = ["ai/ollama"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [profile.dev]

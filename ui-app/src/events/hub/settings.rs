@@ -269,6 +269,7 @@ fn send(r: Value) {
                 load();
                 alerts::overlay::sync();
                 label("hb-note", "설정을 저장했습니다.");
+                super::super::assistant::refresh();
             }
             Ok(v) if v["uri"].is_string() => {
                 let secret = raw(&v["uri"])

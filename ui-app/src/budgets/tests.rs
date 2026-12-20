@@ -49,6 +49,10 @@ fn scoped_table_warns_at_eighty_and_renders_reversals_as_text() -> Result {
     d.start();
     assert!(d.form.is_none() && !d.main("시험").contains("budget-open"));
     d.selected = Some(0);
+    assert!(
+        d.selected_label()
+            .is_some_and(|s| s.contains("학기") && !s.contains("원"))
+    );
     d.entries = Some(serde_json::from_value(
         json!([{"date":"2026-12-12","seq":"45","amount":"-3000","reversal":true,"description":"<img>"}]),
     )?);

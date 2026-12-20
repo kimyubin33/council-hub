@@ -274,13 +274,7 @@ impl Live {
             0 => return self.home(v),
             1 => return self.reviews.main(&self.space, v.panel),
             3 => return self.calendar.main(),
-            5 => {
-                return format!(
-                    r#"<h1>AI</h1><section class="glass card assistant">{}<h3>자체 AI</h3><p class="la-desktop">이 PC에서 모델을 설정하고 예시 공지로 응답을 확인할 수 있습니다.</p><p class="la-unavailable">이 앱에서는 자체 AI를 사용할 수 없습니다.</p>{}<button id="hb-personal">내 설정</button></section>"#,
-                    icon("ai"),
-                    crate::local_ai::OPEN
-                );
-            }
+            5 => return String::new(), // The wide assistant uses the same dock as room views.
             6 => return crate::rules::page(&self.hub["rules"], v.sub),
             4 => {
                 return if let Some(d) = &self.opening {

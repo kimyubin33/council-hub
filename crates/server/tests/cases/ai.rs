@@ -36,6 +36,17 @@ impl AiProvider for Mock {
             panic!("missing question")
         };
         match question.as_str() {
+            q if q.contains("방 준비 요약") => {
+                assert!(q.contains("투표 준비") && q.contains("[개인정보]"));
+                assert!(
+                    q.contains("학과 행사 계획안") && q.contains("공유.txt") && q.contains("abc")
+                );
+                assert!(
+                    !q.contains("010-1234")
+                        && !q.contains("다른방비공개")
+                        && !q.contains("비공개초안")
+                );
+            }
             "대기" => return Ok(stream::pending().boxed()),
             "거절" => return Err(ProviderError::Rejected),
             "끊김" => return Ok(stream::iter([Ok(Event::Text("일부".into()))]).boxed()),
@@ -310,5 +321,135 @@ async fn concurrent_reservations_respect_both_caps_and_notify_only_officers_and_
     );
     assert_eq!(mock.calls.load(Ordering::SeqCst), 1);
     f.get(&lead, &f.collection("hub"), 200).await;
+    f.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn room_panel_reauthorizes_and_limits_sources_before_inference() -> Result {
+    let mut f = Fixture::managed().await?;
+    let mock = attach(&mut f);
+    let (admin, _, _) = enable(&f).await;
+    let lead = f.sign_in(PLANNING).await;
+    let pr = f.sign_in(PR).await;
+    let room = f.room("기획부").await?;
+    let other = f.room("홍보부").await?;
+    let path = format!("rooms/{room}/ai");
+    let usage = format!("{path}/usage");
+    let context = format!("{path}/context");
+    let cloud = format!("{path}/chat");
+    let ask = json!({"task":"chat","provider":"openai","question":"방 준비 요약"});
+    let quick = json!({"task":"quick_answer"});
+    assert!(
+        f.get(&lead, &f.collection("me"), 200).await["menus"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("ai"))
+    );
+    assert_eq!(f.get(&lead, &usage, 200).await["local_ai"], false);
+    f.post(&context, &lead, quick.clone(), 503).await;
+    f.post(
+        &format!("rooms/{other}/messages"),
+        &pr,
+        json!({"body":"다른방비공개"}),
+        200,
+    )
+    .await;
+    f.post(
+        &format!("rooms/{room}/messages"),
+        &lead,
+        json!({"body":"투표 준비 010-1234-5678"}),
+        200,
+    )
+    .await;
+    f.submit_plan(&lead).await;
+    f.post(&f.collection("documents"),&lead,json!({"kind":"plan","draft":{"title":"비공개초안","body":"작성 중","department_id":f.department(1)}}),200).await;
+    f.post(
+        &format!("rooms/{room}/files"),
+        &lead,
+        json!({"name":"공유.txt","data":"YWJj"}),
+        200,
+    )
+    .await;
+    let options = f
+        .get(&lead, &format!("rooms/{room}/chat-options"), 200)
+        .await;
+    let record = text(&options["documents"][0]["id"]);
+    // Article 29 still permits the other lead to read this published version.
+    f.get(&pr, &format!("records/{record}"), 200).await;
+    for token in [&pr, &admin] {
+        f.get(token, &usage, 403).await;
+        f.post(&context, token, quick.clone(), 403).await;
+        f.post(&cloud, token, ask.clone(), 403).await;
+    }
+    f.post(
+        &format!("{cloud}?term_id={}", Uuid::now_v7()),
+        &lead,
+        ask.clone(),
+        404,
+    )
+    .await;
+    let mut injected = ask.clone();
+    injected["sources"] = json!([{"room_id":other}]);
+    f.post(&cloud, &lead, injected, 400).await;
+    let mut wrong = ask.clone();
+    wrong["task"] = json!("quick_answer");
+    f.post(&cloud, &lead, wrong, 400).await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 0);
+    sqlx::query(
+        "INSERT INTO user_preferences (user_id,settings) VALUES($1,'{\"local_ai\":true}')
+        ON CONFLICT(user_id) DO UPDATE SET settings=EXCLUDED.settings",
+    )
+    .bind(f.user(PLANNING).parse::<Uuid>()?)
+    .execute(&f.pool)
+    .await?;
+    f.post(&context, &lead, json!({"task":"chat"}), 400).await;
+    f.post(
+        &context,
+        &lead,
+        json!({"task":"quick_answer","messages":[]}),
+        400,
+    )
+    .await;
+    let local = f.post(&context, &lead, quick.clone(), 200).await;
+    assert!(text(&local["context"]).contains("투표 준비"));
+    assert!(text(&local["context"]).contains("abc"));
+    assert!(!local.to_string().contains("010-1234"));
+    assert!(!local.to_string().contains("다른방비공개"));
+    assert!(!local.to_string().contains("비공개초안"));
+    let summary = f
+        .post(&context, &lead, json!({"task":"summarize"}), 200)
+        .await;
+    assert!(
+        summary["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|v| v["kind"] == "chat")
+    );
+    let proof = f
+        .post(&context, &lead, json!({"task":"proofread"}), 200)
+        .await;
+    assert_eq!(proof["sources"], json!([]));
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("/api/v1/{}", f.collection(&cloud)))
+        .header("authorization", format!("Bearer {lead}"))
+        .header("content-type", "application/json")
+        .header("idempotency-key", Uuid::now_v7().to_string())
+        .body(Body::from(ask.to_string()))?;
+    let s = transcript(f.app.clone().oneshot(req).await?).await;
+    assert!(s.contains("event: done") && s.contains(record) && s.contains("공유.txt"));
+    assert!(!s.contains("010-1234") && !s.contains("다른방비공개"));
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 1);
+    sqlx::query("UPDATE memberships SET revoked_at=now() WHERE user_id=$1")
+        .bind(f.user(PLANNING).parse::<Uuid>()?)
+        .execute(&f.pool)
+        .await?;
+    // Revoking this user's last active mandate invalidates the session.
+    f.get(&lead, &usage, 401).await;
+    f.post(&context, &lead, quick, 401).await;
+    f.post(&cloud, &lead, ask, 401).await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 1);
     f.finish().await
 }

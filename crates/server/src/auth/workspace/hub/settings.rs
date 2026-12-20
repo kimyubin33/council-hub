@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) async fn prefs(a: &mut Actor) -> AuthResult<Value> {
+pub(in crate::auth::workspace) async fn prefs(a: &mut Actor) -> AuthResult<Value> {
     Ok(
         sqlx::query_scalar("SELECT settings FROM user_preferences WHERE user_id=$1")
             .bind(a.user())

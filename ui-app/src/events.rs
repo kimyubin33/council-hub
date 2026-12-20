@@ -1,4 +1,5 @@
 mod alerts;
+mod assistant;
 mod bank;
 mod budgets;
 mod calendar;
@@ -98,6 +99,7 @@ fn render(view: &View, reset: bool) {
     if desk && document().get_element_by_id("review-panel").is_some() {
         visible("review-panel", !view.panel);
     }
+    assistant::sync(view);
 }
 
 fn change(reset: bool, f: impl FnOnce(&mut View)) {
@@ -109,6 +111,7 @@ fn change(reset: bool, f: impl FnOnce(&mut View)) {
     });
 }
 fn session(account: Option<Account>) {
+    assistant::reset();
     connection::reset();
     hub::reset();
     calendar::reset();
@@ -660,6 +663,9 @@ fn logout() {
     });
 }
 fn action(id: &str) {
+    if assistant::handle(id) {
+        return;
+    }
     if id.starts_with("la-") {
         local_ai::action(id);
         return;
@@ -697,7 +703,10 @@ fn action(id: &str) {
         "go-records" | "all-records" | "quick-records" => navigate(7, None),
         "quick-rules" => change(true, |v| v.navigate(6)),
         "hide-panel" => change(false, |v| v.panel = false),
-        "toggle-panel" => change(false, |v| v.panel = !v.panel),
+        "toggle-panel" => {
+            assistant::close();
+            change(false, |v| v.panel = !v.panel);
+        }
         "search-open" => search(),
         "account" | "profile" | "show-account" => show_account(),
         "logout" => logout(),
@@ -756,7 +765,7 @@ fn keyboard(e: Event) {
     if by("rail").hidden() || key.is_composing() {
         return;
     }
-    if chat::keyboard(key) {
+    if assistant::keyboard(key) || chat::keyboard(key) {
         return;
     }
     if key.key() == "Escape" {
@@ -780,6 +789,7 @@ fn keyboard(e: Event) {
             calendar::handle("cl-new");
         }
         "k" => search(),
+        "/" if !by("ai-open").hidden() => action("ai-open"),
         "/" => action("toggle-panel"),
         "1" | "2" | "3" | "4" | "5" | "6" | "7" => {
             navigate(usize::from(key.key().as_bytes()[0] - b'1'), None)
@@ -802,6 +812,7 @@ pub fn bind() {
     files::bind(&doc);
     chat::bind(&doc);
     calendar::bind(&doc);
+    assistant::bind(&doc);
     receipts::bind(&doc);
     reviews::bind(&doc);
     listen(&by("login"), "submit", submit);

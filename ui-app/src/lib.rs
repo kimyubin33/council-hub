@@ -1,5 +1,7 @@
 //! The desktop view and the standalone preview share the same Rust renderer.
 #[cfg(any(target_arch = "wasm32", test))]
+mod assistant;
+#[cfg(any(target_arch = "wasm32", test))]
 mod bank;
 #[cfg(any(target_arch = "wasm32", test))]
 mod budgets;

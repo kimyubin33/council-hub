@@ -5,6 +5,7 @@ use time::OffsetDateTime;
 mod settings;
 mod weekly;
 mod work;
+pub(super) use settings::prefs;
 
 pub(super) fn routes() -> Router<Option<Auth>> {
     Router::new()

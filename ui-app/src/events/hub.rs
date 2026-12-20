@@ -364,6 +364,9 @@ fn hit(i: usize) {
     let Some(r) = HITS.with_borrow(|a| a.get(i).cloned()) else {
         return;
     };
+    open_source(&r);
+}
+pub(super) fn open_source(r: &Value) {
     let id = raw(&r["id"]);
     match raw(&r["kind"]) {
         "record" => record(id),

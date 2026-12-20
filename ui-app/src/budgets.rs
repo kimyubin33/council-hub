@@ -239,6 +239,13 @@ impl Desk {
             p.groups(self.selected)
         )
     }
+    pub fn selected_label(&self) -> Option<String> {
+        let line = self.period()?.lines.get(self.selected?)?;
+        Some(format!(
+            "{}학기 {} · {}",
+            self.semester, line.department, line.name
+        ))
+    }
     pub fn panel(&self) -> String {
         let Some(line) = self.selected.and_then(|i| self.period()?.lines.get(i)) else {
             return empty("예산 항목을 선택하세요.");

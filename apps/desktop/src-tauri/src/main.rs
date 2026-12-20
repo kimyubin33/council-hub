@@ -81,6 +81,7 @@ fn main() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(session::Login::from_env())
+        .manage(session::assistant::Jobs::default())
         .manage(notifier::Desk::default())
         .setup(|app| {
             #[cfg(all(windows, target_arch = "x86_64"))]
@@ -132,6 +133,7 @@ fn main() {
             session::offline::local_drafts,
             session::calendar::calendar,
             session::hub::hub,
+            session::assistant::ai_panel,
             session::chat::room_chat,
             session::files::room_files,
             session::documents,

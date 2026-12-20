@@ -380,7 +380,7 @@ impl View {
             4 if self.sub == 0 => format!("<h2>부서별 예산 집행률</h2>{}", budget()),
             4 if self.sub == 1 || self.sub == 3 => entry(3, "entry"),
             4 => empty("등록된 예시 자료가 없습니다."),
-            5 => assistant() + crate::local_ai::OPEN,
+            5 => String::new(), // Mounted independently of editor and room re-renders.
             6 => format!(
                 r#"<div class="articles"><span class="tag gold">v0.1 초안</span>{}</div>"#,
                 articles(self.sub)

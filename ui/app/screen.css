@@ -1293,3 +1293,66 @@ button.hb-line,.hb-link {width:100%;border:none;box-shadow:none;background:none;
 #hb-entries article b {display:block;margin-top:4px}
 #hb-entries article code {font-size:12px}
 
+/* The assistant stays mounted while the underlying editor or chat refreshes. */
+#ai-open {height:34px;gap:6px;padding:0 12px;color:var(--accent)}
+#ai-open[aria-expanded=true],#ai-dock [aria-pressed=true] {border-color:#b6dcff88;background:#a7d4ff24;color:#e2f1ff}
+#ai-open svg {width:16px}
+#space.ai-on #inspector,#space.ai-wide #content,#space.ai-wide #list {display:none}
+#ai-dock {flex:none;display:flex;min-width:0;width:370px;padding:22px 20px 24px 0}
+#space.ai-wide #ai-dock {flex:1;max-width:900px;margin:0 auto;padding:26px 32px 32px}
+.ai-card {display:flex;flex-direction:column;gap:10px;width:100%;min-width:0;padding:18px;overflow:auto;border-radius:24px}
+.ai-wide .ai-card {padding:24px 32px}
+.ai-card header,.ai-card h2,.ai-row,.ai-links,#ai-tools,.ai-compose {display:flex;align-items:center;gap:7px}
+.ai-card h2 {margin-right:auto;font-size:16px}
+.ai-card h2 svg,.ai-empty svg {color:#b6dafe}
+.ai-wide .ai-card h2 {font-size:21px}
+.ai-notice {color:#efd5a8;font-size:12px;line-height:1.55}
+.ai-options {display:grid;gap:7px}
+.ai-wide .ai-options {grid-template-columns:minmax(160px,2fr) minmax(290px,3fr)}
+.ai-card select,.ai-compose textarea {color:var(--text);font:inherit;background:#10172485;border:1px solid var(--line);border-radius:11px;min-width:0;width:100%;padding:7px 9px;font-size:12px}
+.ai-card select {text-overflow:ellipsis;height:35px}
+.ai-card select:disabled {opacity:.85}
+.ai-card option {background:#1f2531}
+.ai-card button {height:32px;font-size:12px;padding:0 10px}
+.ai-card button.icon {height:28px;width:28px;padding:5px}
+#ai-clear,.ai-links button,#ai-cancel-tool {color:var(--muted);font-size:11px;height:25px;padding:0 5px;border-color:transparent;background:transparent}
+#ai-clear:hover,.ai-links button:hover,#ai-cancel-tool:hover {background:#ffffff10;color:white}
+.ai-links .la-launch {margin:0}
+.ai-links {justify-content:flex-end;gap:4px}
+#ai-tools {flex-wrap:wrap;gap:5px}
+#ai-tools:has(>button:only-child[hidden]) {display:none}
+.ai-bar {display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:8px;color:var(--muted);font-size:11px;margin-top:3px}
+.ai-bar progress {width:100%;height:6px;accent-color:#a9d3f8}
+#ai-history {border-block:1px solid var(--line);flex:1 0 125px;overflow:auto;overscroll-behavior:contain;padding:6px 4px}
+.ai-empty {display:grid;min-height:100%;justify-items:center;align-content:center;padding:10px 6px;text-align:center}
+.ai-empty h3 {margin:6px 0;font-size:15px}
+.ai-empty p {font-size:12px;max-width:395px;margin:0;line-height:1.65}
+.ai-wide .ai-empty svg {width:36px;height:36px}
+.ai-wide .ai-empty h3 {font-size:23px;margin:12px 0}
+.ai-wide .ai-empty p {font-size:14px}
+.ai-me,.ai-answer p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.72;font-size:14px;word-break:normal}
+.ai-me {background:#abd6ff23;max-width:88%;width:fit-content;margin:12px 0 16px auto;padding:10px 13px;border-radius:16px 16px 4px}
+.ai-answer {margin:0 3px 24px}
+.ai-answer b {font-size:12px;color:var(--accent)}
+.ai-answer p {color:var(--text)}
+.ai-answer summary {cursor:pointer;font-size:12px;color:var(--muted)}
+.ai-answer details button {margin:6px 0 0;text-align:left;width:100%;display:block;text-overflow:ellipsis;overflow:hidden}
+#ai-route,#ai-status {font-size:11px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+#ai-route.ai-hint {background:#f8cc870c;border:1px solid #f8cc8733;padding:9px;border-radius:12px;color:#f7d6ab}
+#ai-status {color:#ffe0b6}
+#ai-status:empty {display:none}
+.ai-compose {padding:6px;margin-top:9px;border-radius:17px;background:#0b11194a;border:1px solid #ffffff27;align-items:flex-end}
+.ai-compose:focus-within {border-color:#b6dcff88}
+.ai-compose textarea {resize:none;line-height:1.5;font-size:14px;background:transparent;border:none;outline:none}
+.ai-compose button {height:36px;padding:0 15px}
+@media(max-width:1279px) {
+ #space:not(.ai-wide) #ai-dock {position:absolute;inset:0 0 0 auto;z-index:4;padding:12px}
+ #space:not(.ai-wide) .ai-card {background:#1b2330fa;box-shadow:var(--rim),-10px 10px 40px #080e1980}
+}
+@media(max-height:760px){
+ .ai-card,.ai-wide .ai-card {gap:6px;padding:14px}
+ .ai-empty {padding:4px}
+ .ai-empty p {font-size:11px}
+ #space.ai-wide #ai-dock {padding-block:12px}
+}
+

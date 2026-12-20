@@ -205,7 +205,7 @@ async fn ten_council_accounts_plus_auditor_and_administrator_get_distinct_scopes
     let settings = f.get(&admin, &me_path, 200).await;
     assert_eq!(settings["menus"], json!(["settings", "accounts"]));
     let officer_menus = json!([
-        "settings", "rooms", "records", "reviews", "calendar", "finance", "rules"
+        "settings", "rooms", "records", "reviews", "calendar", "ai", "finance", "rules"
     ]);
     for token in [&chair, &vice] {
         let me = f.get(token, &me_path, 200).await;
@@ -309,7 +309,8 @@ async fn ten_council_accounts_plus_auditor_and_administrator_get_distinct_scopes
                 assert_eq!(
                     me["menus"],
                     json!([
-                        "settings", "rooms", "records", "reviews", "calendar", "finance", "rules"
+                        "settings", "rooms", "records", "reviews", "calendar", "ai", "finance",
+                        "rules"
                     ])
                 );
                 assert_eq!(rooms.len(), 2);

@@ -480,7 +480,7 @@ async fn me(mut actor: Actor) -> AuthResult {
             Role::President | Role::VicePresident | Role::Treasurer | Role::DeptLead
         )
     {
-        menus.extend(["reviews", "calendar"]);
+        menus.extend(["reviews", "calendar", "ai"]);
     }
     if member.can_read_records() {
         menus.extend(["finance", "rules"]);

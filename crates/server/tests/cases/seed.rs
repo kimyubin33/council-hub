@@ -106,7 +106,7 @@ async fn one_complete_seed_survives_concurrency_and_all_ten_accounts_can_sign_in
         assert_eq!(profile["member"]["role"], role);
         assert_eq!(profile["member"]["user_id"], user["user_id"]);
         assert_eq!(profile["member"]["department_id"], user["department_id"]);
-        let mut menus = vec!["settings", "rooms", "records", "reviews", "calendar"];
+        let mut menus = vec!["settings", "rooms", "records", "reviews", "calendar", "ai"];
         let count = match role {
             "PRESIDENT" | "VICE_PRESIDENT" => 7,
             "TREASURER" => 4,

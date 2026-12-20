@@ -1,7 +1,9 @@
 //! Term-scoped cloud chat. Admission and the hold share the actor transaction.
 //! No database connection is held during the upstream HTTP request.
 use super::*;
+mod context;
 use crate::cloud::{Cloud, Turn, prepare};
+use crate::storage::FileStore;
 use ai::{Call, Task};
 use axum::{
     Extension,
@@ -22,15 +24,29 @@ use tokio_stream::wrappers::ReceiverStream;
 const DISABLED: HttpError = HttpError(ErrorCode::AiDisabled);
 
 pub(super) fn routes() -> Router<Option<Auth>> {
-    Router::new().route("/api/v1/ai/usage", get(usage)).route(
-        "/api/v1/ai/chat",
-        post(chat).layer(DefaultBodyLimit::max(32 * 1024)),
-    )
+    Router::new()
+        .route("/api/v1/ai/usage", get(usage))
+        .route("/api/v1/rooms/{room_id}/ai/usage", get(usage))
+        .route(
+            "/api/v1/rooms/{room_id}/ai/context",
+            post(context::local).layer(DefaultBodyLimit::max(1024)),
+        )
+        .route(
+            "/api/v1/rooms/{room_id}/ai/chat",
+            post(chat).layer(DefaultBodyLimit::max(8192)),
+        )
+        .route(
+            "/api/v1/ai/chat",
+            post(chat).layer(DefaultBodyLimit::max(32 * 1024)),
+        )
 }
 
 fn check(a: &Actor) -> AuthResult<()> {
     if a.member.archived || matches!(a.member.role, Role::Admin | Role::Auditor) {
         return Err(DENIED);
+    }
+    if a.target.room_id.is_some() {
+        a.require_room(false)?;
     }
     Ok(())
 }
@@ -109,6 +125,7 @@ fn totals(limit: Money, spent: Money, held: Money) -> Value {
 
 async fn usage(mut a: Actor, Extension(cloud): Extension<Cloud>) -> AuthResult {
     check(&a)?;
+    let local = hub::prefs(&mut a).await?["local_ai"] == true;
     let r = report(&mut a).await?;
     let models: Vec<_> = cloud
         .models()
@@ -116,7 +133,7 @@ async fn usage(mut a: Actor, Extension(cloud): Extension<Cloud>) -> AuthResult {
         .map(|m| json!({"provider":m.provider().key(),"model":m.name()}))
         .collect();
     Ok(Json(
-        json!({"enabled":!models.is_empty(),"models":models,"month":r.month,
+        json!({"enabled":!models.is_empty(),"models":models,"month":r.month,"local_ai":local,
         "organisation":totals(r.organisation,r.org_spent,r.org_held),
         "personal":totals(r.personal,r.user_spent,r.user_held),
         "input_tokens":r.input_tokens,"output_tokens":r.output_tokens}),
@@ -167,9 +184,10 @@ async fn reserve(
 }
 
 async fn chat(
-    a: Actor,
+    mut a: Actor,
     auth: Auth,
     Extension(cloud): Extension<Cloud>,
+    Extension(store): Extension<FileStore>,
     req: Request,
 ) -> AuthResult<impl axum::response::IntoResponse> {
     check(&a)?;
@@ -179,7 +197,15 @@ async fn chat(
         term: a.member.term_id,
         user: a.member.user_id,
     };
-    let input: Input = serde_json::from_value(calendar::body(req).await?).map_err(|_| INVALID)?;
+    let body = calendar::body(req).await?;
+    let (input, sources) = if a.target.room_id.is_some() {
+        context::cloud(&mut a, &store, body).await?
+    } else {
+        (
+            serde_json::from_value(body).map_err(|_| INVALID)?,
+            Vec::new(),
+        )
+    };
     let request = prepare(input.task, input.messages, input.max_output_tokens).ok_or(INVALID)?;
     let (provider, rates) = cloud.get(&input.provider).ok_or(DISABLED)?;
     let model = provider.model().clone();
@@ -193,7 +219,7 @@ async fn chat(
     });
     let header = stream::iter([Ok::<_,Infallible>(Event::default().event("start").data(
         json!({
-            "id":call.id,"provider":model.provider().key(),"model":model.name(),"reserved_won":hold
+            "id":call.id,"provider":model.provider().key(),"model":model.name(),"reserved_won":hold,"sources":sources
         })
         .to_string(),
     ))]);

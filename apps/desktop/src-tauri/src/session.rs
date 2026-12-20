@@ -1,5 +1,6 @@
 //! Only short-lived UI state crosses the WebView boundary. The bearer token and
 //! second-factor challenge remain here and are never persisted to disk.
+pub mod assistant;
 pub mod calendar;
 pub mod chat;
 pub mod files;

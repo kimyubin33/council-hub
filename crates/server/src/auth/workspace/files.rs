@@ -124,7 +124,7 @@ async fn download(mut a: Actor, Extension(store): Extension<FileStore>) -> AuthR
 }
 
 // New links and restorations must start from a verified original too.
-async fn verified(
+pub(super) async fn verified(
     a: &mut Actor,
     store: &FileStore,
     room: Uuid,

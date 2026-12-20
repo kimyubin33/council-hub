@@ -54,6 +54,7 @@
         <span id="mode" class="tag"></span>
         <button id="search-open" title="검색 (Ctrl+K)" aria-label="검색"><svg aria-hidden="true"><use href="#i-search"/></svg><span>검색</span><kbd>Ctrl K</kbd></button>
         <button id="go-records"><svg aria-hidden="true"><use href="#i-records"/></svg>공식 기록</button>
+        <button type="button" id="ai-open" title="AI 도우미 (Ctrl+/)" aria-expanded="false" aria-controls="ai-dock" hidden><svg aria-hidden="true"><use href="#i-ai"/></svg>AI 도우미</button>
         <button type="button" id="toggle-panel" class="icon" title="오른쪽 패널 전환" aria-label="오른쪽 패널 전환" ><svg aria-hidden="true"><use href="#i-panel"/></svg></button>
       </div>
       <button type="button" id="help" class="icon" title="도움말" aria-label="도움말" ><svg aria-hidden="true"><use href="#i-help"/></svg></button>
@@ -93,6 +94,7 @@
       <nav id="list" aria-label="하위 메뉴" hidden></nav>
       <main id="content" tabindex="-1"></main>
       <aside id="inspector" aria-label="오른쪽 패널" hidden></aside>
+      <aside id="ai-dock" aria-label="AI 도우미" hidden></aside>
       <aside id="alerts" class="glass" aria-labelledby="alerts-title" hidden>
         <div class="row">
           <h2 id="alerts-title">알림</h2>

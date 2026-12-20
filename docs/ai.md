@@ -50,4 +50,4 @@ cargo run --locked -p ai --example stream
 - [DB 검사](../crates/db/tests/cases/ai_usage.rs)는 [개발 전용 PostgreSQL 18](../README.md#개발용-데이터베이스)의 `TEST_DATABASE_URL`을 설정하고 `cargo test --locked -p db --test foundation -- ai_usage:: --ignored`로 실행합니다. 중복 요청, 권한 회수, 응답 본문 미저장, 상태 변경, 월 경계와 학생회별 집계를 확인합니다.
 - 기존 개발 서버의 DB에는 [마이그레이션 절차](../README.md#개발용-데이터베이스)에 따라 0025를 적용합니다. 별도의 실행 계정을 쓰는 경우 [권한 설정](../scripts/grant-journal.sql)도 확인하세요.
 
-[5-3 데스크톱 자체 AI](local-ai.md)는 Ollama 설치 상태와 선택한 모델을 확인합니다. 연결 시험은 고정 예시로 실행하며, 계정의 사용 기록과 클라우드 한도를 변경하지 않습니다. [작업별 평가](decisions/local-model.md)에서 확인한 결재자 판단 오류를 줄이기 위해 명시적인 결재자 질문을 차단합니다. 규율 조항 찾기는 검증된 후보만 넘길 수 있도록 5-8까지 어댑터에서 제한합니다. 사용자 질문과 방별 맥락은 5-4에서 연결합니다.
+[5-3 데스크톱 자체 AI](local-ai.md)는 Ollama 설치 상태와 선택한 모델을 확인합니다. 연결 시험은 고정 예시로 실행하며, 계정의 사용 기록과 클라우드 한도를 변경하지 않습니다. [작업별 평가](decisions/local-model.md)에서 확인한 결재자 판단 오류를 줄이기 위해 명시적인 결재자 질문을 차단합니다. 규율 조항 찾기는 검증된 후보만 넘길 수 있도록 5-8까지 어댑터에서 제한합니다. [5-4 AI 도우미](ai-panel.md)에서 방 자료를 고르는 기준과 질문 방법을 확인하세요.
