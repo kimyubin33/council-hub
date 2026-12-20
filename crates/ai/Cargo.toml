@@ -19,6 +19,7 @@ reqwest = { version = "0.12", optional = true, default-features = false, feature
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
 thiserror = "2"
+unicode-normalization = "0.1"
 time = { version = "0.3", default-features = false, optional = true }
 tokio = { version = "1", features = ["sync", "macros"] }
 

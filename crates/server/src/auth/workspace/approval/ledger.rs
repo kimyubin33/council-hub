@@ -13,6 +13,36 @@ fn readable(a: &Actor) -> AuthResult<()> {
     Ok(())
 }
 
+pub(in crate::auth::workspace) async fn ai_entry(
+    a: &mut Actor,
+    id: JournalEntryId,
+) -> AuthResult<ai::amounts::Sheet> {
+    use ai::amounts::{Figure, Sheet, Source};
+    readable(a)?;
+    let (seq, date, income, expense, balance): (String, Date, String, String, String) =
+        sqlx::query_as(
+            "SELECT m.seq::text,m.entry_date,m.income::text,m.expense::text,m.balance::text
+         FROM ledger_scope s JOIN ledger_amounts m ON (m.org_id,m.id)=(s.org_id,s.id)
+         WHERE s.org_id=$1 AND s.term_id=$2 AND s.id=$3",
+        )
+        .bind(a.org())
+        .bind(a.term())
+        .bind(Uuid::from(id))
+        .fetch_optional(&mut *a.tx)
+        .await?
+        .ok_or(MISSING)?;
+    let amount = |s: String| s.parse::<i128>().map_err(|_| INTERNAL);
+    Ok(Sheet {
+        source: Source::Ledger { id },
+        label: format!("전표 {seq} · {date}"),
+        figures: vec![
+            Figure::new("수입액", amount(income)?),
+            Figure::new("지출액", amount(expense)?),
+            Figure::new("전표 잔액", amount(balance)?),
+        ],
+    })
+}
+
 pub(super) async fn list(mut a: Actor) -> AuthResult {
     readable(&a)?;
     let (org, term) = (a.org(), a.term());

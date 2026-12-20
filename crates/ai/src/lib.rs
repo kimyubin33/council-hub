@@ -1,5 +1,6 @@
 //! Provider-independent streaming. A provider receives only the prepared
 //! request. Authentication, context selection, and any writes stay outside.
+pub mod amounts;
 #[cfg(feature = "ollama")]
 pub mod ollama;
 mod policy;

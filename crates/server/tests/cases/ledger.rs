@@ -73,6 +73,24 @@ async fn official_ledger_across_departments_and_atomic_linked_reversal() -> Resu
     assert_eq!(row["id"], entry["entry_id"]);
     assert_eq!(row["expense"], "55000");
     assert_eq!(row["balance"], "-55000");
+    let figures = f.collection("ai/figures");
+    let amounts = f
+        .post(
+            &figures,
+            &c.other,
+            json!({"kind":"ledger","id":row["id"]}),
+            200,
+        )
+        .await;
+    assert_eq!(
+        amounts["figures"][1],
+        json!({"field":"지출액","won":"55,000원"})
+    );
+    assert_eq!(
+        amounts["figures"][2],
+        json!({"field":"전표 잔액","won":"-55,000원"})
+    );
+    assert!(amounts.get("description").is_none());
     assert_eq!(row["line"], "준비물");
     assert_eq!(row["department_id"], f.department(1));
     let records = format!(
@@ -137,6 +155,16 @@ async fn official_ledger_across_departments_and_atomic_linked_reversal() -> Resu
     assert_eq!(list["rows"][0]["description"], reason);
     assert_eq!(list["rows"][0]["expense"], "-55000");
     assert_eq!(list["rows"][0]["balance"], "0");
+    let reversed = f
+        .post(
+            &figures,
+            &c.other,
+            json!({"kind":"ledger","id":a["id"]}),
+            200,
+        )
+        .await;
+    assert_eq!(reversed["figures"][1]["won"], "-55,000원");
+    assert_eq!(reversed["figures"][2]["won"], "0원");
     assert_eq!(list["rows"][1]["reverse_id"], a["id"]);
     assert_eq!(list["rows"][1]["balance"], "-55000");
     assert!(text(&f.get(&c.other, &record, 200).await["body"]).contains("정정 전표 2번"));

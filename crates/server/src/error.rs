@@ -39,6 +39,7 @@ impl IntoResponse for HttpError {
             ErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ErrorCode::Conflict => StatusCode::CONFLICT,
             ErrorCode::AiDisabled => StatusCode::SERVICE_UNAVAILABLE,
+            ErrorCode::AiAmountUnverified => StatusCode::UNPROCESSABLE_ENTITY,
             ErrorCode::AiMonthlyLimit | ErrorCode::AiPersonalLimit => StatusCode::TOO_MANY_REQUESTS,
             ErrorCode::InvalidAmount
             | ErrorCode::AmountOverflow

@@ -1,6 +1,7 @@
 //! Main-window assistant. Never carry a bearer token, a configurable URL,
 //! model-generated markup or a partial, unverified answer into the WebView.
 use super::*;
+use ai::amounts::{Sheet, Source, mentions_amount};
 use ai::{Route, Task};
 use core_types::workspace::{ReviewAdvice, ReviewSubject};
 use core_types::{AiRequestId, RoomId};
@@ -19,6 +20,15 @@ const MAX_REPLY: usize = 32 * 1024;
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Usage,
+    Figures {
+        source: Source,
+    },
+    Finance {
+        id: u32,
+        provider: String,
+        question: String,
+        source: Source,
+    },
     Precheck {
         id: u32,
         provider: String,
@@ -111,6 +121,49 @@ impl Scope<'_> {
             std::str::from_utf8(&data).map_err(|_| INCOMPLETE)?,
             provider,
         )
+    }
+
+    async fn figures(&self, source: Source) -> Result<Sheet, &'static str> {
+        if self.room.is_some() {
+            return Err(UNAVAILABLE);
+        }
+        let sheet: Sheet = fetch(self.post("figures").json(&source)).await?;
+        if sheet.source != source {
+            return Err(AMOUNT);
+        }
+        Ok(sheet)
+    }
+
+    async fn finance(
+        &self,
+        source: Source,
+        provider: &str,
+        question: &str,
+    ) -> Result<Value, &'static str> {
+        if self.room.is_some()
+            || !matches!(provider, "openai" | "anthropic" | "google")
+            || question.trim().is_empty()
+            || question.len() > 2048
+        {
+            return Err(UNAVAILABLE);
+        }
+        let response = self
+            .post("finance")
+            .header("idempotency-key", AiRequestId::generate().to_string())
+            .timeout(Duration::from_secs(180))
+            .json(&json!({"source":source,"provider":provider,"question":question}))
+            .send()
+            .await
+            .map_err(|_| NETWORK)?;
+        if response.status() != StatusCode::OK {
+            return Err(failure(response).await);
+        }
+        let answer: FinancialAnswer = decode(response).await?;
+        let usage = self.usage().await?;
+        // Re-authorize the same row after inference. A value from before a
+        // reservation, reversal or permission change is no longer sufficient.
+        let fresh = self.figures(source).await?;
+        verified(answer, provider, &fresh, usage)
     }
 
     async fn precheck(
@@ -357,67 +410,32 @@ async fn failure(response: reqwest::Response) -> &'static str {
             Some("AI_MONTHLY_LIMIT") => "이번 달 학생회 클라우드 사용 한도에 도달했습니다.",
             Some("AI_PERSONAL_LIMIT") => "이번 달 개인 클라우드 사용 한도에 도달했습니다.",
             Some("AI_DISABLED") => UNAVAILABLE,
+            Some("AI_AMOUNT_UNVERIFIED") => AMOUNT,
             _ => INCOMPLETE,
         },
     }
 }
 
-// Interim fail-closed display guard until the ledger matcher in 5-6.
-// Dates, room numbers and citation indices should still be readable.
-fn mentions_amount(s: &str) -> bool {
-    let compact: String = s
-        .chars()
-        .filter(|c| {
-            !c.is_whitespace()
-                && !c.is_control()
-                && !matches!(c, '*' | '_' | '~' | '\u{200b}'..='\u{200f}' | '\u{feff}')
-        })
-        .collect();
-    let s = compact.to_lowercase();
-    if s.contains(['₩', '￦', '$', '€', '¥']) || s.contains("krw") || s.contains("usd") {
-        return true;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FinancialAnswer {
+    sheet: Sheet,
+    provider: String,
+    model: String,
+    text: String,
+}
+
+fn verified(
+    answer: FinancialAnswer,
+    provider: &str,
+    fresh: &Sheet,
+    usage: Value,
+) -> Result<Value, &'static str> {
+    if &answer.sheet != fresh || answer.provider != provider || answer.text.len() > MAX_REPLY {
+        return Err(AMOUNT);
     }
-    // Also handle ungrouped amounts such as "지출액 15000".
-    for key in [
-        "금액",
-        "합계",
-        "총액",
-        "원화",
-        "지출액",
-        "잔액",
-        "예산액",
-        "단가",
-    ] {
-        if s.match_indices(key).any(|(i, _)| {
-            s[i + key.len()..]
-                .trim_start_matches([':', '=', '은', '는', '이', '가', '약'])
-                .starts_with(char::is_numeric)
-        }) {
-            return true;
-        }
-    }
-    let mut prev = ' ';
-    let mut grouped = false;
-    let mut comma = 0;
-    for c in s.chars() {
-        if c == '원' && (prev.is_numeric() || "영일이삼사오육칠팔구십백천만억조".contains(prev))
-        {
-            return true;
-        }
-        if c == ',' && prev.is_numeric() {
-            grouped = true;
-            comma = 0;
-        } else if grouped && c.is_numeric() {
-            comma += 1;
-            if comma == 3 {
-                return true;
-            }
-        } else {
-            grouped = false;
-        }
-        prev = c;
-    }
-    false
+    let parts = fresh.check(&answer.text).ok_or(AMOUNT)?;
+    Ok(json!({"sheet":fresh,"parts":parts,"provider":provider,"model":answer.model,"usage":usage}))
 }
 
 #[tauri::command]
@@ -457,7 +475,8 @@ pub async fn ai_panel(
     };
     let answer = match request {
         Action::Usage => scope.usage().await?,
-        Action::Ask { id, .. } | Action::Precheck { id, .. } => {
+        Action::Figures { source } => json!(scope.figures(source).await?),
+        Action::Ask { id, .. } | Action::Precheck { id, .. } | Action::Finance { id, .. } => {
             let (tx, rx) = oneshot::channel();
             {
                 let mut slot = jobs.0.lock().await;
@@ -474,6 +493,12 @@ pub async fn ai_panel(
                         question,
                         ..
                     } => scope.ask(&window, *task, provider, question).await,
+                    Action::Finance {
+                        source,
+                        provider,
+                        question,
+                        ..
+                    } => scope.finance(*source, provider, question).await,
                     Action::Precheck {
                         subject, provider, ..
                     } => scope.precheck(provider, subject).await,
@@ -503,6 +528,42 @@ pub async fn ai_panel(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reject_stale_amounts_and_never_forward_raw_financial_text() -> Result<(), &'static str> {
+        use ai::amounts::Figure;
+        let id = core_types::JournalEntryId::generate();
+        let sheet = |amount| Sheet {
+            source: Source::Ledger { id },
+            label: "전표".into(),
+            figures: vec![Figure::new("전표 잔액", amount)],
+        };
+        let answer = |value| FinancialAnswer {
+            sheet: sheet(900),
+            model: "model".into(),
+            provider: "google".into(),
+            text: format!("전표 잔액: {value}원"),
+        };
+        let out = verified(answer(900), "google", &sheet(900), Value::Null)?;
+        assert_eq!(out["parts"][0]["figure"], 0);
+        assert!(out.get("text").is_none());
+        assert_eq!(
+            verified(answer(899), "google", &sheet(900), Value::Null),
+            Err(AMOUNT)
+        );
+        assert_eq!(
+            verified(answer(900), "google", &sheet(901), Value::Null),
+            Err(AMOUNT)
+        );
+        let mut other = sheet(900);
+        other.source = Source::Ledger {
+            id: core_types::JournalEntryId::generate(),
+        };
+        assert_eq!(
+            verified(answer(900), "google", &other, Value::Null),
+            Err(AMOUNT)
+        );
+        Ok(())
+    }
     #[test]
     fn review_advice_is_complete_advisory_text_without_amounts() {
         let valid = r#"{"missing":"날짜 확인","attachments":"견적서 확인","budget":"항목 확인"}"#;

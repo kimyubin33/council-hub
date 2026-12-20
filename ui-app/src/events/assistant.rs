@@ -10,6 +10,7 @@ struct Screen {
     term: Option<TermId>,
     rooms: Vec<(String, String)>,
     fixed: Option<String>,
+    accounting: Option<(Value, String)>,
 }
 
 #[derive(Default)]
@@ -97,7 +98,23 @@ pub(super) fn sync(v: &View) {
     } else {
         None
     };
+    let accounting = live.and_then(|l| {
+        if v.page != 4 || l.bank.is_some() || l.opening.is_some() || l.closing.is_some() {
+            return None;
+        }
+        if let Some(ledger) = &l.ledger {
+            let entry = ledger.selected_row()?;
+            return Some((json!({"kind":"ledger","id":entry.id}), entry.ai_label()));
+        }
+        let b = &l.budgets;
+        if b.form.is_some() {
+            return None;
+        }
+        let line = b.period()?.lines.get(b.selected?)?;
+        Some((json!({"kind":"budget","id":line.id}), b.selected_label()?))
+    });
     let screen = Screen {
+        accounting,
         page: v.page,
         tab: v.tab,
         term: live.map(|a| a.space.profile.member.term_id),
@@ -126,6 +143,14 @@ fn open() {
         demo,
     ));
     visible("ai-dock", true);
+    if screen.page == 4
+        && screen
+            .accounting
+            .as_ref()
+            .is_some_and(|(s, _)| s["kind"] == "ledger")
+    {
+        label("ai-budget", "이 전표 설명");
+    }
     class("space", "ai-on", true);
     class("space", "ai-wide", wide);
     attr("ai-open", "aria-expanded", "true");
@@ -155,6 +180,8 @@ fn history() {
         if p.turns.is_empty(){
             let note=if !select("ai-room").value().is_empty() {
                 "최근 대화 8건과 공식 기록 3건, 파일 2건까지 참고합니다. 다른 방으로 바꾸면 이 대화는 지워집니다."
+            }else if p.screen.accounting.is_some(){
+                "아래 설명 버튼을 누르면 선택한 항목의 금액을 원본과 대조합니다. 금액을 누르면 최신 값을 다시 확인할 수 있습니다."
             }else if p.screen.term.is_some(){
                 "방을 고르면 최근 대화와 공식 기록, 파일을 함께 참고합니다. 질문마다 선택한 자료만 새로 확인합니다."
             }else{
@@ -250,6 +277,13 @@ fn update() {
             )
         } else if limit {
             ("이번 달 클라우드 한도에 도달했습니다.", false)
+        } else if p.tool==Some("assess_budget_fit") {
+            if selected {("회계 자료를 확인하려면 방 선택을 해제하세요.",false)}
+            else if p.screen.accounting.as_ref().is_some_and(|(s,_)|s["kind"]=="ledger"){
+                ("질문과 전표의 수입액·지출액·잔액을 선택한 외부 AI에 보냅니다.",true)
+            }else{
+                ("질문과 학기·부서·항목명, 예산액·집행액·예약액·잔액을 선택한 외부 AI에 보냅니다.",true)
+            }
         } else if selected {
             (
                 "질문과 이 방의 발췌 자료를 선택한 외부 AI에 보냅니다.",
@@ -368,8 +402,16 @@ fn send() {
             (p.tool.unwrap_or("chat"), select("ai-provider").value())
         }
     });
-    let payload =
-        args(json!({"action":"ask","id":id,"question":q,"task":task,"provider":provider}));
+    let payload = if task == "assess_budget_fit" {
+        let Some((source, _)) = PANEL.with_borrow(|p| p.screen.accounting.clone()) else {
+            PANEL.with_borrow_mut(|p| p.sending = false);
+            label("ai-status", "회계 항목을 다시 선택하세요.");
+            return;
+        };
+        args(json!({"action":"finance","id":id,"question":q,"source":source,"provider":provider}))
+    } else {
+        args(json!({"action":"ask","id":id,"question":q,"task":task,"provider":provider}))
+    };
     label("ai-status", "답변을 준비하고 있습니다.");
     update();
     spawn_local(async move {
@@ -432,15 +474,20 @@ fn tool(id: &str) {
             }
         }
         "ai-budget" => {
-            let row = VIEW.with_borrow(|v| v.as_ref()?.account.live()?.budgets.selected_label());
-            let Some(row) = row else {
-                label("ai-status", "예산 화면에서 설명할 항목을 먼저 선택하세요.");
+            if !select("ai-room").value().is_empty() {
+                label("ai-status", "회계 설명을 요청하려면 방 선택을 해제하세요.");
+                return;
+            }
+            let Some((source, row)) = PANEL.with_borrow(|p| p.screen.accounting.clone()) else {
+                label("ai-status", "예산 항목이나 장부 전표를 먼저 선택하세요.");
                 return;
             };
-            (
-                "assess_budget_fit",
-                format!("예산 항목 ‘{row}’의 용도와 확인할 점을 금액 없이 설명해 주세요."),
-            )
+            let message = if source["kind"] == "ledger" {
+                "선택한 전표의 수입액, 지출액과 전표 잔액을 인용하고 의미를 설명해 주세요.".into()
+            } else {
+                format!("‘{row}’의 예산액과 잔액을 인용하고 집행 시 확인할 점을 설명해 주세요.")
+            };
+            ("assess_budget_fit", message)
         }
         _ => return,
     };
@@ -460,6 +507,52 @@ fn tool(id: &str) {
     );
     update();
     focus("ai-question");
+}
+fn figure(index: &str) {
+    let Some((i, j)) = index.split_once('-') else {
+        return;
+    };
+    let (Ok(i), Ok(j)) = (i.parse::<usize>(), j.parse::<usize>()) else {
+        return;
+    };
+    let Some(sheet) = PANEL.with_borrow(|p| {
+        let sheet = &p.turns.get(i)?.1["sheet"];
+        sheet["figures"].get(j)?;
+        Some(sheet.clone())
+    }) else {
+        return;
+    };
+    let epoch = EPOCH.get();
+    let payload = args(json!({"action":"figures","source":sheet["source"]}));
+    label("ai-status", "현재 회계 자료를 확인하고 있습니다.");
+    spawn_local(async move {
+        let response = api::call("ai_panel", payload).await;
+        if !current(epoch)
+            || !PANEL.with_borrow(|p| p.turns.get(i).is_some_and(|(_, r)| r["sheet"] == sheet))
+        {
+            return;
+        }
+        match response {
+            Ok(fresh) if fresh["source"] == sheet["source"] => {
+                let changed = fresh != sheet;
+                if changed {
+                    PANEL.with_borrow_mut(|p| p.turns.retain(|(_, r)| r["sheet"] != sheet));
+                    history();
+                }
+                label(
+                    "ai-status",
+                    if changed {
+                        "원본이 바뀌어 이전 답변을 숨겼습니다. 다시 질문하세요."
+                    } else {
+                        ""
+                    },
+                );
+                popup("회계 원본 확인", ui::original(&fresh, j, changed));
+            }
+            Ok(_) => error("회계 원본을 확인할 수 없습니다."),
+            Err(e) => error(&e),
+        }
+    });
 }
 fn source(index: &str) {
     let Some((i, j)) = index.split_once('-') else {
@@ -535,6 +628,7 @@ pub(super) fn handle(id: &str) -> bool {
             update();
         }
         "ai-send" => send(),
+        _ if id.starts_with("ai-figure-") => figure(&id[10..]),
         _ if id.starts_with("ai-source-") => source(&id[10..]),
         _ => tool(id),
     }

@@ -1378,3 +1378,15 @@ button.hb-line,.hb-link {width:100%;border:none;box-shadow:none;background:none;
 #modal .pc-advice {margin:12px 0 18px}
 #expense-check[aria-invalid=true] {color:#ffd89f}
 
+/* 회계 원본과 대조한 금액 */
+.ai-ref {display:block;margin:9px 0 6px;overflow-wrap:anywhere;color:var(--muted)}
+.ai-answer .ai-amount {display:flex;align-items:center;width:100%;height:auto;min-height:37px;gap:6px;padding:8px 10px;margin:5px 0;background:#82e8c212;border:1px solid #8ae7c642;color:#aaf1d9;border-radius:12px;text-align:left;font-size:13px}
+.ai-answer .ai-amount:hover,.ai-answer .ai-amount:focus-visible {background:#82e8c227;border-color:#8ae7c67d}
+.ai-amount strong,.ai-original dd {margin:0 0 0 auto;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.ai-amount span,.ai-original dt {flex:none}
+.ai-amount svg {height:14px;width:14px}
+.ai-original p {font-size:14px;color:var(--muted);margin-top:8px}
+.ai-original dl {margin:18px 0 0}
+.ai-original dl>div {display:flex;gap:16px;padding:13px;border-bottom:1px solid var(--line)}
+.ai-original .chosen {color:#aaf1d9;background:#82e8c212;border-radius:12px}
+

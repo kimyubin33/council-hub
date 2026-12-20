@@ -2,11 +2,13 @@
 //! the same term lock. Only short receipts (never private text) are replayed.
 mod bank;
 mod budgets;
+pub(super) use budgets::ai_budget;
 mod closing;
 mod documents;
 pub(super) use documents::review_material;
 mod expenses;
 mod ledger;
+pub(super) use ledger::ai_entry;
 mod mandates;
 mod notifications;
 mod opening;

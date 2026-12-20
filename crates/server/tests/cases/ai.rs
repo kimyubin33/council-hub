@@ -36,6 +36,30 @@ impl AiProvider for Mock {
             panic!("missing question")
         };
         match question.as_str() {
+            q if q.starts_with("대상 ") => {
+                let Some(Message::System(rules)) = request.messages().first() else {
+                    panic!("missing figures")
+                };
+                assert!(rules.contains("예산액: 100,000원") && rules.contains("집행액: 0원"));
+                assert!(
+                    q.contains("준비물") && !q.contains("010-1234") && q.contains("[개인정보]")
+                );
+                let last = if q.contains("오류") {
+                    "001원"
+                } else {
+                    "000원"
+                };
+                return Ok(stream::iter([
+                    Ok(Event::Text("예산액: 100,000원\n잔액: 100,".into())),
+                    Ok(Event::Text(last.into())),
+                    Ok(Event::Finished(Usage {
+                        input_tokens: 120,
+                        output_tokens: 50,
+                        cost: Money::new(1).unwrap(),
+                    })),
+                ])
+                .boxed());
+            }
             q if q.contains("사전 점검 의견") => {
                 assert!(q.contains("[개인정보]") && !q.contains("010-1234"));
                 if q.contains("지출 결의서") {
@@ -568,5 +592,62 @@ async fn expense_advice_is_department_scoped_and_leaves_balances_intact() -> Res
     assert_eq!(mock.calls.load(Ordering::SeqCst), 0);
     review(&f, &lead, &body).await?;
     assert_eq!(f.get(&lead, &expenses, 200).await, before);
+    f.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn financial_answers_are_bound_to_the_selected_row_and_hide_the_entire_mismatch() -> Result {
+    let mut f = Fixture::managed().await?;
+    let mock = attach(&mut f);
+    let (admin, chair, vice) = enable(&f).await;
+    let lead = f.sign_in(PLANNING).await;
+    let other = f.sign_in(PR).await;
+    let doc = f
+        .post(
+            &f.collection("budgets/changes"),
+            &lead,
+            json!({
+        "semester":1,"revision":0,"reason":"행사 준비","lines":[
+        {"department_id":f.department(1),"name":"준비물","amount":"100000"}]}),
+            200,
+        )
+        .await;
+    for reviewer in [&chair, &vice] {
+        f.post(
+            &format!("documents/{}/approve", text(&doc["id"])),
+            reviewer,
+            json!({"target":doc["target"]}),
+            200,
+        )
+        .await;
+    }
+    let before = f.get(&lead, &f.collection("expenses"), 200).await;
+    let source = json!({"kind":"budget","id":before["lines"][0]["id"]});
+    let path = f.collection("ai/finance");
+    let figures = f.collection("ai/figures");
+    let ask = json!({"provider":"openai","source":source,"question":"준비물 010-1234-5678"});
+    let current = f.post(&figures, &lead, source.clone(), 200).await;
+    f.post(&figures, &other, source.clone(), 404).await;
+    f.post(&path, &other, ask.clone(), 404).await;
+    f.post(&path, &admin, ask.clone(), 403).await;
+    let mut forged = ask.clone();
+    forged["source"]["won"] = json!("100001");
+    f.post(&path, &lead, forged, 400).await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 0);
+    let reply = f.post(&path, &lead, ask.clone(), 200).await;
+    assert_eq!(reply["sheet"], current);
+    assert_eq!(reply["text"], "예산액: 100,000원\n잔액: 100,000원");
+    let mut bad = ask;
+    bad["question"] = json!("오류 010-1234-5678");
+    let error = f.post(&path, &lead, bad, 422).await;
+    assert_eq!(error["error"]["code"], "AI_AMOUNT_UNVERIFIED");
+    assert!(!error.to_string().contains("100,") && error.get("text").is_none());
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 2);
+    assert_eq!(f.get(&lead, &f.collection("expenses"), 200).await, before);
+    assert_eq!(
+        f.get(&lead, &f.collection("ai/usage"), 200).await["personal"]["spent_won"],
+        2
+    );
     f.finish().await
 }

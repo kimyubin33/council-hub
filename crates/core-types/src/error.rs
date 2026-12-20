@@ -20,6 +20,7 @@ pub enum ErrorCode {
     AiDisabled,
     AiMonthlyLimit,
     AiPersonalLimit,
+    AiAmountUnverified,
     Internal,
     ServiceUnavailable,
 }
@@ -43,6 +44,7 @@ impl ErrorCode {
             Self::AiDisabled => "선택한 클라우드 AI를 사용할 수 없습니다.",
             Self::AiMonthlyLimit => "학생회 월간 AI 한도가 부족합니다.",
             Self::AiPersonalLimit => "개인 월간 AI 한도가 부족합니다.",
+            Self::AiAmountUnverified => "금액 확인에 실패해 답변을 표시하지 않았습니다.",
             Self::Internal => "요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.",
             Self::ServiceUnavailable => "서비스를 이용할 수 없습니다. 잠시 후 다시 시도하세요.",
         }

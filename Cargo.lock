@@ -15,6 +15,7 @@ dependencies = [
  "thiserror",
  "time",
  "tokio",
+ "unicode-normalization",
 ]
 
 [[package]]

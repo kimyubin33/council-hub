@@ -101,6 +101,35 @@ async fn positions(
         .bind(actor.org()).bind(actor.term()).bind(semester).bind(department).fetch_all(&mut *actor.tx).await?)
 }
 
+pub(in crate::auth::workspace) async fn ai_budget(
+    a: &mut Actor,
+    id: core_types::BudgetLineId,
+) -> AuthResult<ai::amounts::Sheet> {
+    use ai::amounts::{Figure, Sheet, Source};
+    let access = scope(a).await?;
+    let (semester,dept,name,allocated,spent,reserved):(i16,String,String,i64,i64,i64)=sqlx::query_as(
+        "SELECT p.semester,d.name,p.name,p.allocated,p.spent,p.reserved
+         FROM budget_positions p JOIN departments d ON d.id=p.department_id
+         WHERE p.org_id=$1 AND p.term_id=$2 AND p.id=$3 AND ($4::uuid IS NULL OR p.department_id=$4)")
+        .bind(a.org()).bind(a.term()).bind(Uuid::from(id)).bind(access.department)
+        .fetch_optional(&mut *a.tx).await?.ok_or(MISSING)?;
+    let (allocated, spent, reserved) = (
+        i128::from(allocated),
+        i128::from(spent),
+        i128::from(reserved),
+    );
+    Ok(Sheet {
+        source: Source::Budget { id },
+        label: format!("{semester}학기 {dept} · {name}"),
+        figures: vec![
+            Figure::new("예산액", allocated),
+            Figure::new("집행액", spent),
+            Figure::new("예약액", reserved),
+            Figure::new("잔액", allocated - spent - reserved),
+        ],
+    })
+}
+
 pub(super) async fn list(mut actor: Actor) -> AuthResult {
     let term = actor.term();
     Timeline::lock(&mut actor.tx, term).await?;

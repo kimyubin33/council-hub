@@ -55,6 +55,10 @@ pub struct Row {
     reverse_seq: Option<String>,
 }
 impl Row {
+    #[cfg(target_arch = "wasm32")]
+    pub fn ai_label(&self) -> String {
+        format!("전표 {} · {}", self.seq, self.date)
+    }
     fn related(&self) -> Option<(JournalEntryId, &str, &'static str)> {
         if let Some(id) = self.original_id {
             Some((id, self.original_seq.as_deref()?, "원전표"))

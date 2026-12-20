@@ -2,6 +2,7 @@
 //! No database connection is held during the upstream HTTP request.
 use super::*;
 mod context;
+mod finance;
 mod precheck;
 use crate::cloud::{Cloud, Turn, prepare};
 use crate::storage::FileStore;
@@ -26,6 +27,14 @@ const DISABLED: HttpError = HttpError(ErrorCode::AiDisabled);
 
 pub(super) fn routes() -> Router<Option<Auth>> {
     Router::new()
+        .route(
+            "/api/v1/ai/figures",
+            post(finance::figures).layer(DefaultBodyLimit::max(1024)),
+        )
+        .route(
+            "/api/v1/ai/finance",
+            post(finance::explain).layer(DefaultBodyLimit::max(8192)),
+        )
         .route(
             "/api/v1/ai/precheck",
             post(precheck::review).layer(DefaultBodyLimit::max(32 * 1024)),

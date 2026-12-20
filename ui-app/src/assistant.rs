@@ -117,13 +117,66 @@ pub fn meter(usage: &Value) -> String {
     s
 }
 
+pub fn original(sheet: &Value, selected: usize, changed: bool) -> String {
+    let mut html = format!(
+        r#"<section class="ai-original"><h3>{}</h3><p>{}</p><dl>"#,
+        plain(raw(&sheet["label"])),
+        if changed {
+            "이전 답변과 달라진 최신 회계 자료입니다."
+        } else {
+            "현재 원본과 답변의 금액이 일치합니다."
+        }
+    );
+    for (i, row) in sheet["figures"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        html += &format!(
+            r#"<div class="{}"><dt>{}</dt><dd>{}</dd></div>"#,
+            if i == selected { "chosen" } else { "" },
+            plain(raw(&row["field"])),
+            plain(raw(&row["won"]))
+        );
+    }
+    html + "</dl></section>"
+}
+
+fn content(index: usize, r: &Value) -> Option<String> {
+    if r["sheet"].is_null() {
+        return Some(format!("<p>{}</p>", plain(raw(&r["text"]))));
+    }
+    let sheet = &r["sheet"];
+    let mut html = format!(
+        r#"<small class="ai-ref">{}</small>"#,
+        plain(sheet["label"].as_str()?)
+    );
+    for part in r["parts"].as_array()? {
+        if let Some(s) = part["text"].as_str() {
+            html += &format!("<p>{}</p>", plain(s));
+        } else {
+            let i = usize::try_from(part["figure"].as_u64()?).ok()?;
+            let row = sheet["figures"].get(i)?;
+            html += &format!(
+                r#"<button class="ai-amount" id="ai-figure-{index}-{i}" title="최신 회계 원본 확인"><span>{}</span><strong>{}</strong>{}</button>"#,
+                plain(row["field"].as_str()?),
+                plain(row["won"].as_str()?),
+                icon("chevron")
+            );
+        }
+    }
+    Some(html)
+}
+
 pub fn message(index: usize, q: &str, reply: &Value) -> String {
     let provider = name(raw(&reply["provider"]));
     let mut s = format!(
-        r#"<article><div class="ai-me">{}</div><div class="ai-answer"><b>{provider} · {}</b><p>{}</p>"#,
+        r#"<article><div class="ai-me">{}</div><div class="ai-answer"><b>{provider} · {}</b>{}"#,
         plain(q),
         plain(raw(&reply["model"])),
-        plain(raw(&reply["text"]))
+        content(index, reply)
+            .unwrap_or_else(|| "<p>금액 확인에 실패해 답변을 표시하지 않았습니다.</p>".into())
     );
     if let Some(rows) = reply["sources"].as_array().filter(|s| !s.is_empty()) {
         s += &format!("<details><summary>참고 자료 {}개</summary>", rows.len());
@@ -149,6 +202,20 @@ pub fn message(index: usize, q: &str, reply: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn money_uses_db_fields_and_ignores_raw_text_and_links() {
+        let mut r = json!({"provider":"google","model":"예시","text":"1,000원",
+            "sheet":{"label":"기획부 <script>","figures":[{"field":"잔액","won":"99,000원"}]},
+            "parts":[{"figure":0},{"text":"<img>"}]});
+        let h = message(1, "잔액", &r);
+        assert!(h.contains("ai-figure-1-0") && h.contains("99,000원") && h.contains("&lt;img&gt;"));
+        assert!(!h.contains("1,000원") && !h.contains("<script>"));
+        let view = original(&r["sheet"], 0, true);
+        assert!(view.contains("chosen") && view.contains("최신") && !view.contains("<script>"));
+        r["parts"][1] = json!({"figure":5});
+        let blocked = message(1, "잔액", &r);
+        assert!(blocked.contains("금액 확인에 실패") && !blocked.contains("99,000원"));
+    }
     #[test]
     fn sources_and_model_output_are_text_only() {
         let reply = json!({"provider":"google","model":"<svg>","text":"[1] <img onerror=bad>","sources":[{"kind":"record","title":"<script>"},{"kind":"url","title":"javascript:bad"}]});
