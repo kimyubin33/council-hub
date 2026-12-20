@@ -5,6 +5,8 @@ mod local_ai;
 mod notifier;
 mod ocr;
 mod session;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod updates;
 
 use serde::Deserialize;
 use tauri::{Manager, Window};
@@ -48,7 +50,8 @@ fn window_info(
     glass: tauri::State<'_, Glass>,
     login: tauri::State<'_, session::Login>,
 ) -> serde_json::Value {
-    serde_json::json!({"glass":glass.0, "configured":login.configured(),"localAi":cfg!(feature="local-ai")})
+    serde_json::json!({"glass":glass.0, "configured":login.configured(),"localAi":cfg!(feature="local-ai"),
+        "version":env!("CARGO_PKG_VERSION"),"updater":cfg!(all(windows,target_arch="x86_64"))})
 }
 
 fn install_glass(window: &Window) -> bool {
@@ -73,10 +76,15 @@ fn install_glass(window: &Window) -> bool {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .manage(session::Login::from_env())
         .manage(notifier::Desk::default())
         .setup(|app| {
+            #[cfg(all(windows, target_arch = "x86_64"))]
+            updates::start(app);
             #[cfg(feature = "local-ai")]
             app.manage(local_ai::Setup::default());
             let window = app
@@ -107,6 +115,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             window_action,
             window_info,
+            #[cfg(all(windows, target_arch = "x86_64"))]
+            updates::update_status,
             #[cfg(feature = "local-ai")]
             local_ai::local_ai,
             notifier::notifier_sync,

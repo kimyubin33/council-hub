@@ -4,6 +4,8 @@
 
 ## Windows에서 바로 보기
 
+[Windows 설치 파일](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.2)로 설치한 앱은 alpha.2부터 새 정식 버전을 자동으로 받습니다. **도움말**에서 현재 버전과 [업데이트 상태](../../docs/updates.md)를 확인할 수 있습니다. 무설치 ZIP과 개발 빌드는 자동 설치를 실행하지 않습니다.
+
 프로젝트 폴더에서 `target\desktop\debug\council-desktop.exe`를 엽니다. **체험 모드로 둘러보기**를 누르면 학회장 예시 계정의 현황, 결재, 방, 일정, 회계, AI, 규율 화면이 열립니다. 예시 서류를 누르면 오른쪽에서 내용을 확인할 수 있습니다. 왼쪽 아래 원형 계정 단추에서 체험을 종료합니다.
 
 ![체험용 현황](../../docs/screenshots/home.png)

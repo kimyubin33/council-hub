@@ -195,6 +195,11 @@ progress::-webkit-progress-value {background:linear-gradient(90deg,#768db6,#bedc
 .event:nth-child(4) span {border-color:#a8e6c370}
 #modal {width:min(470px,90%);max-height:80%;padding:26px;border-radius:27px;background:#1a2230f5;color:var(--text);box-shadow:var(--rim),0 20px 65px #05081065}
 #modal::backdrop {background:#060a126b;backdrop-filter:blur(12px)}
+.app-update {padding:14px 16px;border-radius:15px;background:var(--glass);border:1px solid var(--line);margin-top:14px}
+.app-update .row {gap:10px;align-items:center;flex-wrap:wrap}
+.app-update small {color:var(--accent);font-variant-numeric:tabular-nums}
+.app-update p {font-size:13px;color:var(--muted);line-height:1.6;margin:10px 0 0}
+.app-update button {font-size:13px;padding:6px 11px}
 #results {max-height:42vh;overflow:auto;margin-top:15px}
 #results .item {min-height:40px}
 .item:enabled:hover,.event:enabled:hover {border-color:transparent;background:#c9dffc0a;transform:none;box-shadow:0 0 0 4px #c9dffc0a;border-radius:10px}

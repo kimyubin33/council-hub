@@ -8,6 +8,9 @@
 !**/.env.example
 *.pem
 *.key
+*.key.dpapi
+*.key.pub
+*.minisign.key
 *.p12
 *.pfx
 *.keystore

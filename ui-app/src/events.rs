@@ -15,6 +15,7 @@ mod receipts;
 mod reviews;
 mod rules;
 mod settings;
+mod updates;
 use crate::{
     api,
     dom::*,
@@ -700,12 +701,8 @@ fn action(id: &str) {
         "search-open" => search(),
         "account" | "profile" | "show-account" => show_account(),
         "logout" => logout(),
-        "help" => popup(
-            "도움말",
-            String::from(
-                r#"<h3>학생회 업무실</h3><p>가입은 초대 링크로 진행합니다. 체험 모드에서는 가상 계정으로 화면을 둘러볼 수 있습니다.</p><p>시험 서버를 사용하려면 실행 전에 COUNCIL_SERVER_URL과 COUNCIL_ORG_ID를 설정하세요.</p><hr><p>Ctrl / ⌘ + 1~7　주 메뉴 이동</p><p>Ctrl / ⌘ + K　검색</p><p>Ctrl / ⌘ + /　패널 전환</p><p>Esc　창 안의 상세 화면 닫기</p>"#,
-            ),
-        ),
+        "help" => updates::help(),
+        "update-check" => updates::refresh(true),
         "bell" => popup(
             "알림",
             format!(
@@ -873,6 +870,7 @@ pub fn bind() {
         match api::call("window_info", json!({})).await {
             Ok(info) => {
                 CONFIGURED.set(info["configured"] == Value::Bool(true));
+                updates::configure(&info);
                 class("shell", "local-ai", info["localAi"] == true);
                 if CONFIGURED.get() {
                     label("login-desc", "초대받은 계정으로 로그인하세요.");

@@ -1,4 +1,4 @@
-name: Windows preview packages
+name: Windows release packages
 
 on:
   push:
@@ -14,15 +14,67 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Only sign versions from main
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE) { throw 'The release commit must be on main.' }
       - name: Compile and package the Windows preview
         shell: pwsh
         run: |
           rustup target add wasm32-unknown-unknown
           ./scripts/package-windows.ps1
-      - name: Save unsigned test packages for review
+      - name: Sign the installer and its version for Tauri
+        if: github.ref_type == 'tag'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        shell: pwsh
+        run: ./scripts/sign-update.ps1
+      - name: Verify the signed package with the app public key
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $env:COUNCIL_UPDATE_DIR = (Resolve-Path 'target/windows-preview').Path
+          $env:CARGO_TARGET_DIR = (Resolve-Path 'target/desktop').Path
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked updates::tests::verify_packaged_update -- --ignored
+      - name: Save packages for review
         uses: actions/upload-artifact@v4
         with:
           name: council-hub-windows-x64
           path: target/windows-preview/*
           if-no-files-found: error
           retention-days: 7
+
+  draft:
+    needs: windows
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: council-hub-windows-x64
+          path: packages
+      - name: Prepare a draft without replacing any existing release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists. Leaving all assets unchanged."
+            exit 0
+          fi
+          cd packages
+          sha256sum --check SHA256SUMS.txt
+          flags=(--verify-tag --draft --generate-notes)
+          if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" "${flags[@]}" --title "학생회 업무실 $tag" \
+            ./*.exe ./*.zip ./*.exe.sig latest.json SHA256SUMS.txt

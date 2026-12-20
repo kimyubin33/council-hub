@@ -2,11 +2,13 @@
 
 ## Windows 시험판 다운로드
 
-**[Windows 10·11 x64 설치 파일](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.1/Council-Hub-0.1.0-alpha.1-windows-x64-setup.exe)** · [무설치 ZIP](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.1/Council-Hub-0.1.0-alpha.1-windows-x64.zip) · [릴리스 설명과 SHA-256](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.1)
+**[Windows 10·11 x64 설치 파일](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.2/Council-Hub-0.1.0-alpha.2-windows-x64-setup.exe)** · [무설치 ZIP](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.2/Council-Hub-0.1.0-alpha.2-windows-x64.zip) · [릴리스 설명과 SHA-256](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.2)
+
+**기존 alpha.1 사용자는 앱을 닫고 위 설치 파일을 한 번 실행하세요.** alpha.2 설치형부터 앱을 열 때와 실행 중 6시간마다 새 정식 버전을 확인합니다. 서명을 검증해 내려받은 업데이트는 앱을 모두 닫고 다시 열 때 설치됩니다. **도움말 → 새 버전 확인**으로 직접 확인할 수도 있습니다. 시험판과 무설치 ZIP은 [수동으로 받습니다](docs/updates.md).
 
 설치 파일을 실행하거나 ZIP을 모두 풀고 `council-desktop.exe`를 여세요. **체험 모드로 둘러보기**를 선택하면 로그인 없이 예시 자료를 확인할 수 있습니다. 실제 업무에는 별도 서버와 계정이 필요합니다. [연결 설정](apps/desktop/README.md)과 [자체 AI 설치 안내](docs/local-ai.md)를 참고하세요.
 
-이 버전은 **서명되지 않은 시험판**입니다. Windows에서 게시자 확인 경고가 나타날 수 있습니다. 학교의 운영 승인과 실제 자료 검증이 남아 있으므로 가상 자료로 시험하세요. WebView2가 필요하며, 서버·데이터베이스·AI 모델은 설치 파일에 포함되지 않습니다.
+이 시험판에는 업데이트 검증용 서명이 있습니다. Windows 게시자 인증서가 없어 설치할 때 경고가 나타날 수 있습니다. 학교의 운영 승인과 실제 자료 검증이 남아 있으므로 가상 자료로 시험하세요. WebView2가 필요하며, 서버·데이터베이스·AI 모델은 설치 파일에 포함되지 않습니다.
 
 ![학생회 업무실 체험 화면](docs/screenshots/home.png)
 
@@ -265,7 +267,7 @@ Compose로 시작했다면 같은 창에서 `docker compose down`으로 종료�
 
 [공개 저장소](https://github.com/kimyubin33/council-hub)에서 소스를, [Releases](https://github.com/kimyubin33/council-hub/releases)에서 실행 파일을 받을 수 있습니다. GitHub의 **Code → Download ZIP**은 빌드용 소스입니다.
 
-[자동 검사](https://github.com/kimyubin33/council-hub/actions/workflows/ci.yml)는 Windows·macOS·Linux에서 실행됩니다. Windows x64에서 Rust와 Node.js, Wasm 대상을 준비하고 `.\scripts\package-windows.ps1`을 실행하면 `target/windows-preview`에 설치 파일과 ZIP, SHA-256 목록이 생성됩니다. [패키징 워크플로](.github/workflows/release.yml)는 버전 태그나 수동 실행으로 검토용 파일을 만들고, GitHub Releases 공개는 검증 후 별도로 진행합니다.
+[자동 검사](https://github.com/kimyubin33/council-hub/actions/workflows/ci.yml)는 Windows·macOS·Linux에서 실행됩니다. Windows x64에서 Rust와 Node.js, Wasm 대상을 준비하고 `.\scripts\package-windows.ps1`을 실행하면 `target/windows-preview`에 설치 파일과 ZIP, SHA-256 목록이 생성됩니다. 버전 태그를 올리면 [패키징 워크플로](.github/workflows/release.yml)가 설치 파일에 서명하고 검증한 뒤 릴리스 초안을 만듭니다. [정식 업데이트 배포 절차](docs/updates.md)를 따라 공개하세요.
 
 `.env.example`에는 비밀값 없는 자리만 둡니다. 실제 `.env`, 키 파일, 원본 개인정보 자료는 Git에 포함하지 않습니다. `cargo xtask secrets`는 Git이 추적하거나 추가할 수 있는 현재 프로젝트 파일에서 일부 일반적인 비밀값 형식을 검사합니다. Git 이력 전체나 모든 비밀값 형식을 탐지하는 도구는 아닙니다.
 
