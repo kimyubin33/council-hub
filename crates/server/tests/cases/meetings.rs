@@ -243,14 +243,9 @@ async fn named_tie_deadline_and_confirmations_publish_tasks_atomically() -> Resu
     let g = Group::live(false).await?;
     let vote = g.vote(false, vec![]).await;
     let f = &g.f;
-    for i in 0..2 {
-        f.post(
-            &format!("{vote}/ballots"),
-            &g.tokens[i],
-            json!({"choice":i}),
-            200,
-        )
-        .await;
+    for (i, token) in g.tokens.iter().take(2).enumerate() {
+        f.post(&format!("{vote}/ballots"), token, json!({"choice":i}), 200)
+            .await;
     }
     sqlx::query("UPDATE votes SET closes_at=clock_timestamp()-interval '1 second'")
         .execute(&f.pool)

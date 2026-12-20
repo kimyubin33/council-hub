@@ -10,7 +10,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 core-types.workspace = true
 core-accounting = { path = "../crates/core-accounting" }
-data-encoding.workspace = true
 core-approval = { path = "../crates/core-approval" }
 serde.workspace = true
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
@@ -25,6 +24,7 @@ encoding_rs = "0.8"
 scraper = { version = "0.29", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+data-encoding.workspace = true
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
