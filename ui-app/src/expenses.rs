@@ -184,6 +184,19 @@ impl Form {
         }
         Ok(())
     }
+    pub fn subject(&self, book: &Book) -> Option<core_types::workspace::ReviewSubject> {
+        if self.step != 3 || self.check(book, 3).is_err() {
+            return None;
+        }
+        Some(core_types::workspace::ReviewSubject::Expense {
+            title: self.title.trim().into(),
+            purpose: self.purpose.trim().into(),
+            planned_on: self.date.clone(),
+            budget_line_id: self.selected?,
+            item_names: self.rows.iter().map(|r| r.name.trim().to_owned()).collect(),
+            has_quote: self.quote.is_some(),
+        })
+    }
     pub fn payload(&self, book: &Book) -> Result<Value, String> {
         self.check(book, 3)?;
         let items: Vec<_> = self.rows.iter().map(Row::item).collect();

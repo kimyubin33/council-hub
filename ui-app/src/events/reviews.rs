@@ -81,7 +81,39 @@ pub(super) fn editor_status(d: &Desk) {
     let _ = by("review-save").toggle_attribute_with_force("disabled", d.busy);
 }
 pub(super) fn disconnected() {
-    desk(|d, _| editor_status(d));
+    if desk(|d, _| d.editor.is_some()) == Some(true) {
+        stale("다시 연결되면 규칙 검사를 다시 실행해 주세요.");
+    }
+}
+fn stale(reason: &str) {
+    desk(|d, _| {
+        if let Some(e) = &mut d.editor {
+            e.checked = false;
+            d.message = reason.into();
+        }
+    });
+    status();
+}
+pub(super) fn stale_precheck() {
+    stale("저장본이 변경되었습니다. 서류를 다시 열어 점검해 주세요.");
+}
+pub(super) fn open_checks() {
+    let Some((ready, can_check)) = desk(|d, _| {
+        let e = d.editor.as_ref()?;
+        Some((
+            e.ready(),
+            e.complete() && !d.busy && d.retry.is_none() && e.local.is_none(),
+        ))
+    })
+    .flatten() else {
+        label("ai-status", "작성 중인 서류를 먼저 여세요.");
+        return;
+    };
+    assistant::close();
+    change(false, |v| v.panel = true);
+    if !ready && can_check && !connection::offline() {
+        save(true);
+    }
 }
 fn status() {
     desk(|d, _| {
@@ -266,6 +298,11 @@ fn dispatch(job: Value) {
             return None;
         }
         d.busy = true;
+        if job["action"] == "precheck"
+            && let Some(e) = &mut d.editor
+        {
+            e.checked = false;
+        }
         d.error.clear();
         let previous = d.retry.take();
         if job["action"] != "detail" {
@@ -429,10 +466,14 @@ fn apply(job: &Value, data: Value) -> Result<Option<Value>, String> {
         "precheck" => {
             desk(|d, _| {
                 if let Some(e) = d.editor.as_mut() {
-                    e.checked =
-                        data["ready"] == true && data["revision"] == e.revision && !e.dirty();
+                    e.checked = data["ready"] == true
+                        && data["revision"] == e.revision
+                        && !e.dirty()
+                        && job["id"] == json!(e.id)
+                        && data["missing"].as_array().is_some_and(Vec::is_empty);
                     if e.ready() {
-                        d.message = "사전 점검을 통과했습니다. 제출할 수 있습니다.".into();
+                        d.message =
+                            "규칙 검사를 통과했습니다. AI 의견 없이도 제출할 수 있습니다.".into();
                     } else {
                         d.error = "저장된 초안과 입력 내용을 확인한 뒤 다시 점검해 주세요.".into();
                     }
@@ -766,7 +807,10 @@ pub fn handle(id: &str) -> bool {
                 dispatch(req);
             }
         }
-        "review-panel" => change(false, |v| v.panel = true),
+        "review-panel" => {
+            assistant::close();
+            change(false, |v| v.panel = true);
+        }
         "review-new" => {
             let kinds:String=KINDS.iter().enumerate().map(|(i,(_,name))|format!(
                 r#"<button class="item" id="review-kind-{i}"><span class="tile">{}</span><b class="item-text">{name}</b>{}</button>"#,icon("paper"),icon("chevron"))).collect();

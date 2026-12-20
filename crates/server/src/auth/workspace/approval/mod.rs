@@ -4,6 +4,7 @@ mod bank;
 mod budgets;
 mod closing;
 mod documents;
+pub(super) use documents::review_material;
 mod expenses;
 mod ledger;
 mod mandates;

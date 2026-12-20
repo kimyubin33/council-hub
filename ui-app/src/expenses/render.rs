@@ -160,7 +160,8 @@ impl Form {
             } else {
                 html += r#"<label>견적서 첨부 · PDF, PNG, JPG 1개, 최대 100MB<input id="expense-upload" type="file" accept=".pdf,.jpeg,.jpg,.png"></label>"#;
             }
-            html += r#"<div class="expense-check" id="expense-check" role="status"></div>"#;
+            html += r#"<section class="pc-rules"><h3>규칙 검사 <small>제출 기준</small></h3><div class="expense-check" id="expense-check" role="status"></div></section>"#;
+            html += &crate::precheck::slot(true, self.subject(book).is_some());
         } else {
             html += &format!(
                 "<h3>{}</h3><p>{} · {} · {}</p><p>{}</p>",

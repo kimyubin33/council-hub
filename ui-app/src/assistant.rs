@@ -45,8 +45,11 @@ pub fn shell(
         )
     };
     let tools = match page {
-        1 | 7 => {
+        1 => {
             r#"<button id="ai-review">사전 점검</button><button id="ai-proof">문장 다듬기</button>"#
+        }
+        7 => {
+            r#"<button id="ai-review">본문 검토</button><button id="ai-proof">문장 다듬기</button>"#
         }
         4 => r#"<button id="ai-budget">이 항목 설명</button>"#,
         2 if tab == 0 => r#"<button id="ai-summary">대화 요약</button>"#,

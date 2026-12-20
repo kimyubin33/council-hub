@@ -2,6 +2,7 @@
 //! No database connection is held during the upstream HTTP request.
 use super::*;
 mod context;
+mod precheck;
 use crate::cloud::{Cloud, Turn, prepare};
 use crate::storage::FileStore;
 use ai::{Call, Task};
@@ -25,6 +26,10 @@ const DISABLED: HttpError = HttpError(ErrorCode::AiDisabled);
 
 pub(super) fn routes() -> Router<Option<Auth>> {
     Router::new()
+        .route(
+            "/api/v1/ai/precheck",
+            post(precheck::review).layer(DefaultBodyLimit::max(32 * 1024)),
+        )
         .route("/api/v1/ai/usage", get(usage))
         .route("/api/v1/rooms/{room_id}/ai/usage", get(usage))
         .route(
@@ -190,13 +195,7 @@ async fn chat(
     Extension(store): Extension<FileStore>,
     req: Request,
 ) -> AuthResult<impl axum::response::IntoResponse> {
-    check(&a)?;
-    let call = Call {
-        id: request_key(req.headers())?.parse().map_err(|_| INVALID)?,
-        org: a.member.org_id,
-        term: a.member.term_id,
-        user: a.member.user_id,
-    };
+    let call = identify(&a, &req)?;
     let body = calendar::body(req).await?;
     let (input, sources) = if a.target.room_id.is_some() {
         context::cloud(&mut a, &store, body).await?
@@ -206,6 +205,27 @@ async fn chat(
             Vec::new(),
         )
     };
+    respond(a, auth, cloud, call, input, sources).await
+}
+
+fn identify(a: &Actor, req: &Request) -> AuthResult<Call> {
+    check(a)?;
+    Ok(Call {
+        id: request_key(req.headers())?.parse().map_err(|_| INVALID)?,
+        org: a.member.org_id,
+        term: a.member.term_id,
+        user: a.member.user_id,
+    })
+}
+
+async fn respond(
+    a: Actor,
+    auth: Auth,
+    cloud: Cloud,
+    call: Call,
+    input: Input,
+    sources: Vec<context::Source>,
+) -> AuthResult<impl axum::response::IntoResponse> {
     let request = prepare(input.task, input.messages, input.max_output_tokens).ok_or(INVALID)?;
     let (provider, rates) = cloud.get(&input.provider).ok_or(DISABLED)?;
     let model = provider.model().clone();

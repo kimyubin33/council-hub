@@ -16,6 +16,7 @@ thread_local! {
     static SEQ:Cell<u64>=const{Cell::new(0)};
 }
 pub(super) fn reset() {
+    precheck::sync(true, None);
     SEQ.set(SEQ.get().wrapping_add(1));
     PANEL.set(Panel::default());
 }
@@ -34,6 +35,7 @@ pub(super) fn bind(doc: &web_sys::Document) {
         {
             PANEL.with_borrow_mut(|p| {
                 if let (Some(book), Some(f)) = (&p.book, &mut p.form) {
+                    precheck::edited(true);
                     capture(f);
                     validate(f, book);
                 }
@@ -94,18 +96,40 @@ fn validate(f: &Form, book: &Book) {
             &sum.map_or_else(|| "—".into(), |v| v.to_string()),
         );
     }
+    let error = f.check(book, f.step).err();
     if f.step == 3 {
         let attachment = if f.quote.is_some() {
             "견적서 첨부 완료"
         } else {
             "견적서 미첨부 · 결재자에게 표시됩니다."
         };
+        attr(
+            "expense-check",
+            "aria-invalid",
+            if error.is_some() { "true" } else { "false" },
+        );
         label(
             "expense-check",
-            &format!("기본 정보와 예산 잔액 확인 완료 · {attachment}"),
+            &format!(
+                "{} · {attachment}",
+                error
+                    .as_deref()
+                    .unwrap_or("기본 정보, 품목, 예산 잔액과 신고 입력 확인 완료")
+            ),
         );
     }
-    let error = f.check(book, f.step).err();
+    let key = f.subject(book).and_then(|subject| {
+        VIEW.with_borrow(|s| {
+            if connection::offline() {
+                return None;
+            }
+            Some((
+                s.as_ref()?.account.live()?.space.profile.member.term_id,
+                subject,
+            ))
+        })
+    });
+    precheck::sync(true, key);
     by("expense-next")
         .unchecked_into::<web_sys::HtmlButtonElement>()
         .set_disabled(error.is_some());
@@ -242,6 +266,7 @@ fn upload() {
         PANEL.with_borrow_mut(|p| {
             p.busy = false;
             if valid && let Some(f) = &mut p.form {
+                precheck::edited(true);
                 f.quote = Some(Attachment {
                     name,
                     data: data_encoding::BASE64.encode(&bytes),

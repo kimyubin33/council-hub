@@ -324,19 +324,29 @@ impl Editor {
         )
     }
     pub fn checks(&self, busy: bool) -> String {
-        let mut out = String::from(r#"<div class="doc-checks">"#);
-        for (label, ok) in [
-            ("제목", !self.draft.title.trim().is_empty()),
-            ("담당 부서", self.draft.department_id.is_some()),
-            ("본문", !self.draft.body.trim().is_empty()),
-            ("서버 점검", self.ready()),
-        ] {
+        let mut out = String::from(
+            r#"<div class="doc-checks"><section class="pc-rules" aria-label="규칙 검사"><h3>규칙 검사 <small>제출 기준</small></h3>"#,
+        );
+        for (label, ok) in self
+            .fields()
+            .into_iter()
+            .chain([("서버 점검", self.ready())])
+        {
             let (state, text) = if ok {
                 ("yes", "완료")
             } else if label == "서버 점검" {
-                ("wait", "점검 전")
+                (
+                    "wait",
+                    if self.local.is_some() {
+                        "서버 저장 필요"
+                    } else if busy {
+                        "확인 중"
+                    } else {
+                        "점검 전"
+                    },
+                )
             } else {
-                ("wait", "입력 필요")
+                ("no", "입력 확인")
             };
             out += &format!(
                 r#"<div class="check-line"><span>{label}</span><span class="step-dot {state}"><i></i>{text}</span></div>"#
@@ -344,10 +354,13 @@ impl Editor {
         }
         let disabled = |v| if v { "disabled" } else { "" };
         out += &format!(
-            r#"<p>제출하면 모든 부서에서 본문을 읽을 수 있습니다. 검토 의견은 공식 기록에 공개되지 않습니다.</p>
-            <button id="review-check" {}>사전 점검</button><button id="review-send" class="primary" {}>제출</button></div>"#,
+            r#"<button id="review-check" {}>사전 점검</button></section>
+            <p>제출하면 모든 부서에서 본문을 읽을 수 있습니다. AI 의견은 제출되지 않습니다.</p>
+            <button id="review-send" class="primary" {}>제출</button>
+            {}</div>"#,
             disabled(busy || self.local.is_some() || !self.complete()),
-            disabled(busy || !self.ready())
+            disabled(busy || !self.ready()),
+            crate::precheck::slot(false, self.subject().is_some())
         );
         out
     }

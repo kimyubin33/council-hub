@@ -2,6 +2,7 @@
 //! model-generated markup or a partial, unverified answer into the WebView.
 use super::*;
 use ai::{Route, Task};
+use core_types::workspace::{ReviewAdvice, ReviewSubject};
 use core_types::{AiRequestId, RoomId};
 #[cfg(feature = "local-ai")]
 use tauri::Manager;
@@ -18,6 +19,11 @@ const MAX_REPLY: usize = 32 * 1024;
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Usage,
+    Precheck {
+        id: u32,
+        provider: String,
+        subject: ReviewSubject,
+    },
     Ask {
         id: u32,
         task: Task,
@@ -71,14 +77,26 @@ impl Scope<'_> {
         } else {
             json!({"provider":provider,"task":task.key(),"messages":[{"role":"user","text":question}],"max_output_tokens":768})
         };
+        self.stream_answer("chat", provider, data).await
+    }
+
+    async fn stream_answer(
+        &self,
+        route: &str,
+        provider: &str,
+        data: Value,
+    ) -> Result<Answer, &'static str> {
         let mut reply = self
-            .post("chat")
+            .post(route)
             .header("idempotency-key", AiRequestId::generate().to_string())
             .timeout(Duration::from_secs(180))
             .json(&data)
             .send()
             .await
             .map_err(|_| NETWORK)?;
+        if route == "precheck" && reply.status() == StatusCode::CONFLICT {
+            return Err("STALE_REVIEW");
+        }
         if reply.status() != StatusCode::OK {
             return Err(failure(reply).await);
         }
@@ -93,6 +111,45 @@ impl Scope<'_> {
             std::str::from_utf8(&data).map_err(|_| INCOMPLETE)?,
             provider,
         )
+    }
+
+    async fn precheck(
+        &self,
+        provider: &str,
+        subject: &ReviewSubject,
+    ) -> Result<Value, &'static str> {
+        if self.room.is_some() || !matches!(provider, "openai" | "anthropic" | "google") {
+            return Err(UNAVAILABLE);
+        }
+        let answer = self
+            .stream_answer(
+                "precheck",
+                provider,
+                json!({"provider":provider,"subject":subject}),
+            )
+            .await?;
+        // Ignore an answer for a remotely edited or already submitted draft.
+        if let ReviewSubject::Document { id, revision } = subject {
+            let reply = self
+                .server
+                .http
+                .post(format!("{}/documents/{id}/precheck", self.server.root))
+                .query(&[("term_id", self.term)])
+                .bearer_auth(&self.token)
+                .send()
+                .await
+                .map_err(|_| NETWORK)?;
+            if reply.status() == StatusCode::CONFLICT {
+                return Err("STALE_REVIEW");
+            }
+            let checked: Value = decode(reply).await?;
+            if checked["ready"] != true || checked["revision"] != *revision {
+                return Err("STALE_REVIEW");
+            }
+        }
+        let usage = self.usage().await?;
+        let advice = parse_advice(&answer.text)?;
+        Ok(json!({"model":answer.model,"provider":provider,"advice":advice,"usage":usage}))
     }
 
     #[cfg(feature = "local-ai")]
@@ -217,6 +274,27 @@ impl Scope<'_> {
             json!({"text":text,"provider":provider,"model":answer.model,"sources":answer.sources,"usage":usage}),
         )
     }
+}
+
+fn parse_advice(text: &str) -> Result<ReviewAdvice, &'static str> {
+    let text = text.trim();
+    let content = text
+        .strip_prefix("```json")
+        .or_else(|| text.strip_prefix("```"))
+        .and_then(|v| v.strip_suffix("```"))
+        .unwrap_or(text);
+    let bad = "AI 의견이 점검표 형식과 맞지 않아 표시하지 않았습니다.";
+    let advice: ReviewAdvice = serde_json::from_str(content).map_err(|_| bad)?;
+    for item in [&advice.missing, &advice.attachments, &advice.budget] {
+        if item.trim().is_empty() || item.chars().count() > 1000 {
+            return Err(bad);
+        }
+        // Inspect decoded values, including numbers hidden in JSON escapes.
+        if mentions_amount(item) {
+            return Err(AMOUNT);
+        }
+    }
+    Ok(advice)
 }
 
 struct Answer {
@@ -379,12 +457,7 @@ pub async fn ai_panel(
     };
     let answer = match request {
         Action::Usage => scope.usage().await?,
-        Action::Ask {
-            id,
-            task,
-            provider,
-            question,
-        } => {
+        Action::Ask { id, .. } | Action::Precheck { id, .. } => {
             let (tx, rx) = oneshot::channel();
             {
                 let mut slot = jobs.0.lock().await;
@@ -393,10 +466,24 @@ pub async fn ai_panel(
                 }
                 *slot = Some((id, tx));
             }
+            let run = async {
+                match &request {
+                    Action::Ask {
+                        task,
+                        provider,
+                        question,
+                        ..
+                    } => scope.ask(&window, *task, provider, question).await,
+                    Action::Precheck {
+                        subject, provider, ..
+                    } => scope.precheck(provider, subject).await,
+                    _ => Err(STOPPED),
+                }
+            };
             let result = tokio::select! {
                 biased;
                 _ = rx => Err(STOPPED),
-                result=scope.ask(&window,task,&provider,&question)=>result,
+                result=run=>result,
             };
             let mut slot = jobs.0.lock().await;
             if slot.as_ref().is_some_and(|(n, _)| *n == id) {
@@ -416,6 +503,18 @@ pub async fn ai_panel(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn review_advice_is_complete_advisory_text_without_amounts() {
+        let valid = r#"{"missing":"날짜 확인","attachments":"견적서 확인","budget":"항목 확인"}"#;
+        assert!(parse_advice(&format!("```json\n{valid}\n```")).is_ok());
+        assert!(parse_advice(&valid.replace("날짜 확인", " ")).is_err());
+        assert!(
+            parse_advice(&valid.replace("항목 확인", r"\u0031\u0030\u0030원")).err()
+                == Some(AMOUNT)
+        );
+        assert!(parse_advice(&valid.replace("{", r#"{"ready":true,"#)).is_err());
+        assert!(parse_advice(r#"{"missing":"OK"}"#).is_err());
+    }
     const START: &str = "event: start\ndata: {\"provider\":\"google\",\"model\":\"model\",\"sources\":[{\"kind\":\"record\"}]}\n\n";
     const PART: &str = "event: delta\ndata: {\"text\":\"투표\\n안내\"}\n\n";
     const DONE: &str = "event: done\ndata: {\"cost_won\":1}\n\n";

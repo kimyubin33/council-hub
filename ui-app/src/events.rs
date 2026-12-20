@@ -12,6 +12,7 @@ mod hub;
 mod ledger;
 mod local_ai;
 mod opening;
+mod precheck;
 mod receipts;
 mod reviews;
 mod rules;
@@ -99,6 +100,17 @@ fn render(view: &View, reset: bool) {
     if desk && document().get_element_by_id("review-panel").is_some() {
         visible("review-panel", !view.panel);
     }
+    let checked = view.account.live().and_then(|live| {
+        let d = &live.reviews;
+        if !desk || connection::offline() || d.busy || d.retry.is_some() {
+            return None;
+        }
+        Some((
+            live.space.profile.member.term_id,
+            d.editor.as_ref()?.subject()?,
+        ))
+    });
+    precheck::sync(false, checked);
     assistant::sync(view);
 }
 
@@ -111,6 +123,7 @@ fn change(reset: bool, f: impl FnOnce(&mut View)) {
     });
 }
 fn session(account: Option<Account>) {
+    precheck::sync(false, None);
     assistant::reset();
     connection::reset();
     hub::reset();
@@ -663,7 +676,7 @@ fn logout() {
     });
 }
 fn action(id: &str) {
-    if assistant::handle(id) {
+    if precheck::handle(id) || assistant::handle(id) {
         return;
     }
     if id.starts_with("la-") {

@@ -279,21 +279,33 @@ pub async fn change(
     Ok(result)
 }
 
-pub async fn precheck(mut actor: Actor) -> AuthResult {
+struct Inspection {
+    revision: i64,
+    kind: String,
+    draft: Draft,
+    missing: Vec<&'static str>,
+}
+
+async fn inspect(
+    actor: &mut Actor,
+    id: core_types::DocumentId,
+) -> AuthResult<(Timeline, Inspection)> {
     if actor.member.archived || matches!(actor.member.role, Role::Auditor | Role::Admin) {
         return Err(DENIED);
     }
-    let id = actor.target.document_id.ok_or(INVALID)?;
     let (org, term) = (actor.org(), actor.term());
     let state = Timeline::load(&mut actor.tx, org, term).await?;
     let Stored {
-        mut doc, revision, ..
-    } = store::load(&mut actor, id).await?;
+        mut doc,
+        revision,
+        kind,
+        ..
+    } = store::load(actor, id).await?;
     if doc.author() != actor.member.user_id {
         return Err(DENIED);
     }
-    let draft = doc.draft().ok_or(CONFLICT)?;
-    validate(&mut actor, draft).await?;
+    let draft = doc.draft().ok_or(CONFLICT)?.clone();
+    validate(actor, &draft).await?;
     let mut missing = Vec::new();
     if draft.title.trim().is_empty() {
         missing.push("title");
@@ -308,10 +320,56 @@ pub async fn precheck(mut actor: Actor) -> AuthResult {
         // Exercise exactly the same checks, without publishing the dry run.
         doc.submit(&state.book, &actor.member, stored(json!(Uuid::now_v7()))?)?;
     }
+    Ok((
+        state,
+        Inspection {
+            revision,
+            kind,
+            draft,
+            missing,
+        },
+    ))
+}
+
+pub async fn precheck(mut actor: Actor) -> AuthResult {
+    let id = actor.target.document_id.ok_or(INVALID)?;
+    let (
+        state,
+        Inspection {
+            revision, missing, ..
+        },
+    ) = inspect(&mut actor, id).await?;
     state.finish_read(actor).await?;
     Ok(Json(
         json!({"revision":revision,"ready":missing.is_empty(),"missing":missing}),
     ))
+}
+
+// Check the saved revision inside the same transaction as AI admission.
+// Neither the actor's identity nor draft text comes from the question.
+pub(in crate::auth::workspace) async fn review_material(
+    actor: &mut Actor,
+    id: core_types::DocumentId,
+    expected: i64,
+) -> AuthResult<Value> {
+    let (_, check) = inspect(actor, id).await?;
+    if check.revision != expected || !check.missing.is_empty() {
+        return Err(CONFLICT);
+    }
+    let kind = match check.kind.as_str() {
+        "plan" => "기획서",
+        "letter" => "공문",
+        "other" => "기타 서류",
+        _ => return Err(DENIED),
+    };
+    let department: String =
+        sqlx::query_scalar("SELECT name FROM departments WHERE org_id=$1 AND term_id=$2 AND id=$3")
+            .bind(actor.org())
+            .bind(actor.term())
+            .bind(check.draft.department_id.map(Uuid::from))
+            .fetch_one(&mut *actor.tx)
+            .await?;
+    Ok(json!({"서류":kind,"제목":check.draft.title,"담당 부서":department,"본문":check.draft.body}))
 }
 
 // The public reader uses /records. Only this review's participants can open

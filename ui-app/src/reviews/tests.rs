@@ -33,6 +33,7 @@ fn device_draft_cannot_be_submitted_with_a_stale_precheck() {
     e.saved = e.draft.clone();
     assert!(!e.ready());
     assert!(e.save_label(false).contains("기기"));
+    assert!(e.subject().is_none());
     e.local = None;
     assert!(e.ready());
 }
@@ -54,10 +55,27 @@ fn editing_while_saving_preserves_input_and_invalidates_precheck() {
     assert_eq!(e.draft.body, "장소 변경");
     assert!(e.dirty() && !e.ready());
     e.saved(DocumentId::generate(), 2, e.draft.clone(), 106);
+    assert!(e.subject().is_none());
     e.checked = true;
     assert!(e.ready());
+    let h = e.checks(false);
+    assert!(h.find("규칙 검사") < h.find("AI 의견") && h.contains("pc-doc"));
+    assert_eq!(
+        serde_json::json!(e.subject()),
+        serde_json::json!({"kind":"document","id":e.id,"revision":2})
+    );
     e.draft.title.push('2');
     assert!(!e.ready());
+    assert!(
+        e.subject().is_none()
+            && e.checks(false)
+                .contains(r#"id="review-send" class="primary" disabled"#)
+    );
+    e.draft.title = "글".repeat(201);
+    assert!(!e.complete());
+    e.draft.title = "행사".into();
+    e.draft.body = "   ".into();
+    assert!(!e.complete());
 }
 
 fn proposal(me: Member) -> File {

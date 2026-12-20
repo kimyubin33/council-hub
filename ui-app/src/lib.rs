@@ -30,6 +30,8 @@ mod meeting;
 #[cfg(any(target_arch = "wasm32", test))]
 mod opening;
 #[cfg(any(target_arch = "wasm32", test))]
+mod precheck;
+#[cfg(any(target_arch = "wasm32", test))]
 mod receipts;
 #[cfg(any(target_arch = "wasm32", test))]
 mod reviews;

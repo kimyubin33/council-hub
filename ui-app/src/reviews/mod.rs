@@ -144,10 +144,34 @@ impl Editor {
     pub fn dirty(&self) -> bool {
         self.draft != self.saved
     }
+    pub fn fields(&self) -> [(&'static str, bool); 3] {
+        [
+            (
+                "제목",
+                !self.draft.title.trim().is_empty()
+                    && self.draft.title.chars().count() <= 200
+                    && !self.draft.title.chars().any(char::is_control),
+            ),
+            ("담당 부서", self.draft.department_id.is_some()),
+            (
+                "본문",
+                !self.draft.body.trim().is_empty()
+                    && self.draft.body.chars().count() <= 20000
+                    && !self.draft.body.contains('\0'),
+            ),
+        ]
+    }
     pub fn complete(&self) -> bool {
-        !self.draft.title.trim().is_empty()
-            && self.draft.department_id.is_some()
-            && !self.draft.body.trim().is_empty()
+        self.fields().iter().all(|(_, ok)| *ok) && self.draft.files.is_empty()
+    }
+    pub fn subject(&self) -> Option<core_types::workspace::ReviewSubject> {
+        if !self.ready() {
+            return None;
+        }
+        Some(core_types::workspace::ReviewSubject::Document {
+            id: self.id?,
+            revision: self.revision,
+        })
     }
     pub fn ready(&self) -> bool {
         self.local.is_none()

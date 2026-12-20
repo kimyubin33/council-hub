@@ -39,6 +39,7 @@ fn apply(data: Value, force: bool) {
     if offline {
         if !before {
             reviews::disconnected();
+            precheck::sync(true, None);
         }
         let saved = data["saved_at"].as_u64().map(crate::reviews::date);
         let info = if data["available"] == false {

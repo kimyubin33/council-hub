@@ -517,6 +517,13 @@ pub(super) fn handle(id: &str) -> bool {
         }
         _ if PANEL.with_borrow(|p| p.sending || p.screen.term.is_none()) => {}
         "ai-refresh" => refresh(),
+        "ai-review" if reviews::active() => {
+            if question().value().trim().is_empty() {
+                reviews::open_checks();
+            } else {
+                label("ai-status", "입력 중인 질문을 먼저 보내거나 비워 주세요.");
+            }
+        }
         "ai-quick" | "ai-cancel-tool" => {
             PANEL.with_borrow_mut(|p| {
                 if id == "ai-quick" {

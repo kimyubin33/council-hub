@@ -36,6 +36,29 @@ impl AiProvider for Mock {
             panic!("missing question")
         };
         match question.as_str() {
+            q if q.contains("사전 점검 의견") => {
+                assert!(q.contains("[개인정보]") && !q.contains("010-1234"));
+                if q.contains("지출 결의서") {
+                    assert!(q.contains("준비물") && q.contains("생수") && !q.contains("100000"));
+                } else {
+                    assert!(
+                        q.contains("기획부") && q.contains("행사 초안") && q.contains("체육관")
+                    );
+                    assert!(!q.contains("비공개초안"));
+                }
+                return Ok(stream::iter([
+                    Ok(Event::Text(
+                        json!({"missing":"시간","attachments":"약도","budget":"항목 확인"})
+                            .to_string(),
+                    )),
+                    Ok(Event::Finished(Usage {
+                        input_tokens: 120,
+                        output_tokens: 50,
+                        cost: Money::new(1).unwrap(),
+                    })),
+                ])
+                .boxed());
+            }
             q if q.contains("방 준비 요약") => {
                 assert!(q.contains("투표 준비") && q.contains("[개인정보]"));
                 assert!(
@@ -451,5 +474,99 @@ async fn room_panel_reauthorizes_and_limits_sources_before_inference() -> Result
     f.post(&context, &lead, quick, 401).await;
     f.post(&cloud, &lead, ask, 401).await;
     assert_eq!(mock.calls.load(Ordering::SeqCst), 1);
+    f.finish().await
+}
+
+async fn review(f: &Fixture, token: &str, body: &Value) -> Result {
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("/api/v1/{}", f.collection("ai/precheck")))
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", "application/json")
+        .header("idempotency-key", Uuid::now_v7().to_string())
+        .body(Body::from(body.to_string()))?;
+    let s = transcript(f.app.clone().oneshot(req).await?).await;
+    assert!(s.contains("약도") && s.contains("event: done"));
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn review_only_the_authors_current_complete_draft_without_submitting_it() -> Result {
+    let mut f = Fixture::managed().await?;
+    let mock = attach(&mut f);
+    let lead = f.sign_in(PLANNING).await;
+    let other = f.sign_in(PR).await;
+    let path = f.collection("ai/precheck");
+    let subject = |id: &Value, revision: i64| json!({"provider":"openai","subject":{"kind":"document","id":id,"revision":revision}});
+    let incomplete=f.post(&f.collection("documents"),&lead,json!({"kind":"plan","draft":{"department_id":f.department(1),"title":"비공개초안","body":""}}),200).await;
+    let doc=f.post(&f.collection("documents"),&lead,json!({"kind":"plan","draft":{"department_id":f.department(1),"title":"행사 초안","body":"체육관 010-1234-5678"}}),200).await;
+    let id = &doc["id"];
+    let body = subject(id, 1);
+    f.post(&path, &lead, body.clone(), 503).await;
+    let (admin, _, _) = enable(&f).await;
+    for who in [&other, &admin] {
+        f.post(&path, who, body.clone(), 403).await;
+    }
+    f.post(&path, &lead, subject(&incomplete["id"], 1), 409)
+        .await;
+    f.post(&path, &lead, subject(id, 2), 409).await;
+    let mut forged = body.clone();
+    forged["subject"]["body"] = json!("비공개초안");
+    f.post(&path, &lead, forged, 400).await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 0);
+    review(&f, &lead, &body).await?;
+    let doc = format!("documents/{}", text(id));
+    let check = f
+        .post(&format!("{doc}/precheck"), &lead, json!({}), 200)
+        .await;
+    assert_eq!(check, json!({"revision":1,"ready":true,"missing":[]}));
+    f.post(&format!("{doc}/submit"), &lead, json!({"revision":1}), 200)
+        .await;
+    f.post(&path, &lead, body, 409).await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 1);
+    f.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn expense_advice_is_department_scoped_and_leaves_balances_intact() -> Result {
+    let mut f = Fixture::managed().await?;
+    let mock = attach(&mut f);
+    let (_, chair, vice) = enable(&f).await;
+    let lead = f.sign_in(PLANNING).await;
+    let other = f.sign_in(PR).await;
+    let doc = f
+        .post(
+            &f.collection("budgets/changes"),
+            &lead,
+            json!({
+        "semester":1,"revision":0,"reason":"행사 준비","lines":[
+        {"department_id":f.department(1),"name":"준비물","amount":"100000"}]}),
+            200,
+        )
+        .await;
+    for reviewer in [&chair, &vice] {
+        f.post(
+            &format!("documents/{}/approve", text(&doc["id"])),
+            reviewer,
+            json!({"target":doc["target"]}),
+            200,
+        )
+        .await;
+    }
+    let expenses = f.collection("expenses");
+    let before = f.get(&lead, &expenses, 200).await;
+    let path = f.collection("ai/precheck");
+    let body = json!({"provider":"openai","subject":{"kind":"expense","title":"행사 물품",
+        "purpose":"행사 진행 010-1234-5678","planned_on":"2026-05-20","budget_line_id":before["lines"][0]["id"],
+        "item_names":["생수"],"has_quote":true}});
+    f.post(&path, &other, body.clone(), 404).await;
+    let mut extra = body.clone();
+    extra["subject"]["unit_price"] = json!("100000");
+    f.post(&path, &lead, extra, 400).await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 0);
+    review(&f, &lead, &body).await?;
+    assert_eq!(f.get(&lead, &expenses, 200).await, before);
     f.finish().await
 }

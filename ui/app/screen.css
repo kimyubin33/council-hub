@@ -1356,3 +1356,25 @@ button.hb-line,.hb-link {width:100%;border:none;box-shadow:none;background:none;
  #space.ai-wide #ai-dock {padding-block:12px}
 }
 
+/* 사전 점검 */
+.pc-rules,.pc-advice {min-width:0}
+.pc-rules h3,.pc-advice h3 {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#inspector .pc-rules h3,#inspector .pc-advice h3,.pc-advice h3 {font-size:16px;margin:0 0 8px}
+.pc-rules h3 small,.pc-advice h3 small {font-weight:500;font-size:12px}
+.pc-rules h3 small {color:#a5ebd3}
+.doc-checks .check-line {padding:7px 0}
+.doc-checks #review-check {margin-top:12px;width:100%}
+.pc-advice {background:#97bfff0d;border:1px solid #a4c7ff32;padding:14px;border-radius:15px;color:var(--accent);margin:18px 0 0;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.pc-advice dl {margin:8px 0 12px}
+.pc-advice dt {font-weight:600;margin-top:10px}
+.pc-advice dd {margin:2px 0;color:#f1f5fc;white-space:pre-wrap;word-break:keep-all}
+#inspector .pc-advice p,.pc-advice p,#inspector .doc-checks>p {font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.55}
+.pc-actions {display:grid;gap:8px;margin-top:12px}
+.pc-actions select,.pc-advice button {min-width:0;width:100%;font-size:13px}
+.pc-actions select {height:39px;color:var(--text);background:#0b132255;border:1px solid #ffffff30;border-radius:10px;padding:0 10px;font-family:inherit;text-overflow:ellipsis;color-scheme:dark}
+.pc-advice p+button {margin-top:10px}
+#modal .pc-actions {grid-template-columns:minmax(0,1fr) auto}
+#modal .pc-rules {margin-top:20px}
+#modal .pc-advice {margin:12px 0 18px}
+#expense-check[aria-invalid=true] {color:#ffd89f}
+

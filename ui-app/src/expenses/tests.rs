@@ -39,6 +39,31 @@ fn revising_requires_fresh_review_and_preserves_totals() -> Result {
     Ok(())
 }
 #[test]
+fn advice_only_includes_the_fields_needed_to_check_the_expense() -> Result {
+    let b = book()?;
+    let mut f = Form::revise(&b.requests[0]).ok_or("revision")?;
+    assert!(f.subject(&b).is_none());
+    f.step = 3;
+    f.quote = Some(Attachment {
+        name: "private.pdf".into(),
+        data: "YWJj".into(),
+    });
+    assert_eq!(
+        json!(f.subject(&b)),
+        json!({"kind":"expense","title":"<i>체육대회</i>","purpose":"행사 운영",
+        "planned_on":"2026-03-12","budget_line_id":b.lines[0].id,"item_names":["생수"],"has_quote":true})
+    );
+    let html = f.render(&b);
+    assert!(html.contains("pc-cost") && html.find("규칙 검사") < html.find("AI 의견"));
+    f.rows[0].quantity = "1001".into();
+    assert!(f.subject(&b).is_none());
+    f.rows[0].quantity = "100".into();
+    f.disclosure.clear();
+    assert!(f.subject(&b).is_none());
+    Ok(())
+}
+
+#[test]
 fn zero_balance_overdraft_and_empty_disclosure_block_submission() -> Result {
     let b = book()?;
     let mut f = Form::revise(&b.requests[0]).ok_or("revision")?;

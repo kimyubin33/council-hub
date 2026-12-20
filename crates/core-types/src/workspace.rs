@@ -6,6 +6,34 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+/// A review can reference one saved draft or the non-financial description
+/// of a new expense. It never accepts a document body, files or tool calls.
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ReviewSubject {
+    Document {
+        id: crate::DocumentId,
+        revision: i64,
+    },
+    Expense {
+        title: String,
+        purpose: String,
+        planned_on: String,
+        budget_line_id: crate::BudgetLineId,
+        item_names: Vec<String>,
+        has_quote: bool,
+    },
+}
+
+/// Advisory text has no authority to affect the approval state machine.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewAdvice {
+    pub missing: String,
+    pub attachments: String,
+    pub budget: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Term {
     pub term_id: TermId,
