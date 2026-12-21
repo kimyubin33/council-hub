@@ -185,6 +185,9 @@ impl Live {
             return String::new();
         }
         let mut out = String::from("<h2>참여 중인 방</h2>");
+        if v.room_picker() && self.space.rooms.is_empty() {
+            out += &empty("참여할 수 있는 방이 없습니다.");
+        }
         if v.account.allows(7) {
             out += &format!(
                 r#"<button id="all-records">{}공식 기록</button>"#,
@@ -263,6 +266,8 @@ impl Live {
                     icon("chevron")
                 );
             }
+        } else if cfg!(feature = "mobile") {
+            out += "<p>운영 설정은 데스크톱에서 확인하세요.</p>";
         } else {
             out += r#"<h2>운영 설정</h2><p>로그인과 세션 정책을 확인하고 학회장단에 변경을 요청합니다.</p>
                 <button id="settings-open" class="primary">설정 및 변경 요청</button>"#;
@@ -471,7 +476,8 @@ impl View {
             if member.can_read_audit() {
                 body += r#"<button id="hb-log">감사 로그</button> "#;
             }
-            if !member.archived
+            if !cfg!(feature = "mobile")
+                && !member.archived
                 && matches!(
                     member.role,
                     core_types::Role::President
@@ -483,6 +489,8 @@ impl View {
                 body += r#"<button id="settings-account">운영 설정</button> "#;
             }
             body += r#"<button id="refresh-account">새로고침</button> "#;
+        } else if cfg!(feature = "mobile") {
+            body += "<p>2026학년도 2학기 · 체험용 자료</p>";
         } else {
             body += r#"<p>2026학년도 2학기</p><div class="hb-dialog nt-sample"><h3>알림 미리보기</h3>
                 <select id="nt-kind" aria-label="미리 볼 알림"><option value="requested">결재 요청</option><option value="deadline">할 일 기한 임박</option><option value="approved">최종 통과</option></select>

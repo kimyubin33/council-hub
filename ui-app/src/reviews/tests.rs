@@ -127,10 +127,17 @@ fn server_targets_drive_tabs_and_decision_controls() {
     assert!(a.reviews.panel(&a.space).1.contains("review-approve"));
     let html = a.reviews.main(&a.space, true);
     assert!(!html.contains("<img>") && html.contains("&lt;기획서&gt;"));
+    #[cfg(feature = "mobile")]
+    {
+        assert!(html.contains(r#"id="review-reject""#));
+        assert!(html.contains(r#"id="review-approve" class="primary" disabled"#));
+        assert!(!html.contains(r#"id="review-panel""#));
+    }
     file = proposal(me);
     file.item.pending_as = None;
     assert!(a.reviews.open(file, me.user_id).is_ok());
     assert!(!a.reviews.panel(&a.space).1.contains("review-approve"));
+    assert!(!a.reviews.main(&a.space, false).contains("review-reject"));
     let mut stale = proposal(me);
     if let Some(t) = &mut stale.item.target {
         t.round = 2;

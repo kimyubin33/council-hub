@@ -6,6 +6,8 @@ use crate::{
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use time::{Date, OffsetDateTime};
+#[cfg(feature = "mobile")]
+mod phone;
 pub const DAY: i64 = 86400;
 pub const KST: i64 = 32400;
 pub fn midnight(t: i64) -> i64 {
@@ -252,7 +254,7 @@ impl Desk {
         };
         format!(
             r#"<button class="cl-chip cl-c{c}" id="cl-item-{i}-{group}-{day}" data-slot="{i}" draggable="{}" title="{name} · {when} · {title}">{}{extra}<span>{title}</span>{sub}</button>"#,
-            e.movable(),
+            e.movable() && !cfg!(feature = "mobile"),
             if e.locked() {
                 icon("key")
             } else {
@@ -337,6 +339,10 @@ impl Desk {
         s + "</div>"
     }
     pub fn main(&self) -> String {
+        #[cfg(feature = "mobile")]
+        if !self.list {
+            return self.phone_month(false);
+        }
         let d = date(self.day);
         let mut html = format!(
             r#"<section class="cl-main"><header><h1>{}년 {}월</h1><div class="cl-arrows"><button id="cl-prev" aria-label="이전 달">‹</button><button id="cl-next" aria-label="다음 달">›</button></div><button id="cl-today">오늘</button><div class="cl-modes"><button id="cl-month" aria-pressed="{}">월</button><button id="cl-list" aria-pressed="{}">목록</button></div><button id="cl-new" class="primary">＋ 일정 추가</button></header>"#,

@@ -227,11 +227,14 @@ impl Desk {
             } else {
                 "결재 현황"
             };
-            out += &format!(
-                r#"<button id="review-panel" class="primary" {}>{title} {}</button></header>"#,
-                if panel { "hidden" } else { "" },
-                icon("panel")
-            );
+            if !cfg!(feature = "mobile") || self.editor.is_some() {
+                out += &format!(
+                    r#"<button id="review-panel" class="primary" {}>{title} {}</button>"#,
+                    if panel { "hidden" } else { "" },
+                    icon("panel")
+                );
+            }
+            out += "</header>";
         }
         let hidden = |flag: bool| if flag { "hidden" } else { "" };
         out += &format!(
@@ -247,6 +250,9 @@ impl Desk {
             out += &e.render(space, self.file.as_ref());
         } else if let Some(f) = &self.file {
             out += &f.render(space, &self.note);
+            if cfg!(feature = "mobile") {
+                out += &f.panel(space);
+            }
         } else {
             out += &self.inbox(space);
         }
@@ -568,13 +574,19 @@ impl File {
                     out += &format!(r#"<p class="tag gold">{label}</p>"#);
                 }
             }
-            let disabled = if self.expense.as_ref().is_some_and(Impact::over) {
-                "disabled"
+            let disabled =
+                if cfg!(feature = "mobile") || self.expense.as_ref().is_some_and(Impact::over) {
+                    "disabled"
+                } else {
+                    ""
+                };
+            let note = if cfg!(feature = "mobile") {
+                "<small>기기 인증을 연결하기 전까지 승인은 데스크톱에서 진행하세요.</small>"
             } else {
                 ""
             };
             out += &format!(
-                r#"<div class="decision-buttons"><button id="review-reject">반려</button><button id="review-approve" class="primary" {disabled}>승인</button></div>"#
+                r#"<div class="decision-buttons">{note}<button id="review-reject">반려</button><button id="review-approve" class="primary" {disabled}>승인</button></div>"#
             );
         } else if self.item.kind == "expense"
             && self.item.author == me

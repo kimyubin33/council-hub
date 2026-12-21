@@ -40,11 +40,12 @@ pub fn notice(id: &str, s: &str) {
     visible(id, !s.is_empty());
 }
 pub fn wide() -> bool {
-    window()
-        .match_media("(min-width:1280px)")
-        .ok()
-        .flatten()
-        .is_some_and(|m| m.matches())
+    !cfg!(feature = "mobile")
+        && window()
+            .match_media("(min-width:1280px)")
+            .ok()
+            .flatten()
+            .is_some_and(|m| m.matches())
 }
 // Replacing a form (e.g. when attaching a quote) can synchronously fire a
 // second change event on the field losing focus. Allow nested dispatch.

@@ -27,6 +27,8 @@ mod live;
 mod local_ai;
 #[cfg(any(target_arch = "wasm32", test))]
 mod meeting;
+#[cfg(all(feature = "mobile", any(target_arch = "wasm32", test)))]
+mod mobile;
 #[cfg(any(target_arch = "wasm32", test))]
 mod opening;
 #[cfg(any(target_arch = "wasm32", test))]

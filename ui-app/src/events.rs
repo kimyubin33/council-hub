@@ -23,7 +23,7 @@ use crate::{
     api,
     dom::*,
     live::Live,
-    view::{Account, MENU, View, icon},
+    view::{Account, View, icon},
 };
 use core_types::{
     TermId,
@@ -45,17 +45,29 @@ thread_local! {
 fn render(view: &View, reset: bool) {
     let desk = view.page == 1 && !view.account.demo();
     class("space", "review-space", desk);
-    class("space", "cl-space", view.page == 3 && !view.account.demo());
+    class(
+        "space",
+        "cl-space",
+        view.page == 3 && (cfg!(feature = "mobile") || !view.account.demo()),
+    );
     class(
         "space",
         "chat-space",
-        view.page == 2 && view.tab == 0 && !view.account.demo(),
+        view.page == 2 && !view.room_picker() && view.tab == 0 && !view.account.demo(),
     );
     if reset {
         rules::lookup::reset();
         chat::clear();
         by("nav").set_inner_html(&view.nav());
-        label("page-title", MENU[view.page].1);
+        #[cfg(not(feature = "mobile"))]
+        label("page-title", crate::view::MENU[view.page].1);
+        #[cfg(feature = "mobile")]
+        {
+            by("page-title").set_inner_html(&view.phone_title());
+            attr("space", "data-page", &view.page.to_string());
+            class("space", "m-rooms", view.room_picker());
+            visible("content", !view.room_picker());
+        }
         label(
             "mode",
             if view.account.demo() {
@@ -78,11 +90,30 @@ fn render(view: &View, reset: bool) {
         label("account", &avatar.chars().take(1).collect::<String>());
         visible("bell", view.account.allows(1));
         visible("go-records", view.account.allows(7));
-        let side = view.side();
+        let side = if cfg!(feature = "mobile")
+            && (view.page == 3 || view.page == 2 && !view.room_picker())
+        {
+            String::new()
+        } else {
+            view.side()
+        };
         visible("list", !side.is_empty());
         by("list").set_inner_html(&side);
+        if view.room_picker() {
+            by("list").set_scroll_top(0);
+        }
         alerts::badges();
         by("content").set_inner_html(&view.main());
+        if cfg!(feature = "mobile")
+            && view.page == 3
+            && view
+                .account
+                .live()
+                .is_some_and(|a| a.space.profile.read_only)
+            && document().get_element_by_id("cl-new").is_some()
+        {
+            visible("cl-new", false);
+        }
         by("content").set_scroll_top(0);
     }
     visible("inspector", view.panel);
@@ -93,6 +124,18 @@ fn render(view: &View, reset: bool) {
     );
     if view.panel {
         by("inspector").set_inner_html(&view.panel_html());
+        if cfg!(feature = "mobile") {
+            by("inspector").set_scroll_top(0);
+            if view.account.demo()
+                && view.page == 3
+                && document().get_element_by_id("cl-title").is_some()
+            {
+                for id in ["cl-repeat", "cl-alarm"] {
+                    attr(id, "disabled", "");
+                }
+                label("cl-save", "체험용으로 추가");
+            }
+        }
     } else {
         label("inspector", "");
     }
@@ -309,10 +352,13 @@ fn expired() {
         "세션이 만료되었거나 임기 권한이 변경됐습니다. 다시 로그인해 주세요.",
     );
 }
-fn navigate(page: usize, room: Option<usize>) {
-    navigate_then(page, room, None);
+fn navigate(page: usize, section: Option<usize>) {
+    navigate_then(page, section, None);
 }
-fn navigate_then(page: usize, room: Option<usize>, follow: Option<Read>) {
+fn navigate_then(page: usize, section: Option<usize>, follow: Option<Read>) {
+    open_page(page, section, follow, false);
+}
+fn open_page(page: usize, section: Option<usize>, follow: Option<Read>, files: bool) {
     alerts::close();
     if !VIEW.with_borrow(|s| s.as_ref().is_some_and(|v| v.account.allows(page))) {
         return;
@@ -323,10 +369,7 @@ fn navigate_then(page: usize, room: Option<usize>, follow: Option<Read>) {
     invalidate();
     dialog().close();
     change(true, |v| {
-        v.navigate(page);
-        if let Some(i) = room {
-            v.sub = i;
-        }
+        v.navigate_to(page, section, files);
         if !wide() {
             v.panel = false;
         }
@@ -337,6 +380,9 @@ fn read(detail: Option<Read>) {
     read_then(detail, None);
 }
 fn read_then(detail: Option<Read>, follow: Option<Read>) {
+    if VIEW.with_borrow(|s| s.as_ref().is_some_and(View::room_picker)) {
+        return;
+    }
     if VIEW.with_borrow(|s| s.as_ref().is_some_and(|v| v.page == 0)) {
         hub::load();
         return;
@@ -471,12 +517,7 @@ fn reload(term: TermId, preserve: bool) {
                 if page != 0 {
                     change(true, |v| {
                         v.navigate(page);
-                        if v.page == 2
-                            && let Some(i) = index
-                        {
-                            v.sub = i;
-                            v.tab = tab;
-                        }
+                        v.select_room(index, tab);
                     });
                     read(None);
                 }
@@ -677,6 +718,47 @@ fn logout() {
         }
     });
 }
+#[cfg(feature = "mobile")]
+fn phone_action(id: &str) -> bool {
+    let Some((page, picker, files, demo)) = VIEW.with_borrow(|s| {
+        let v = s.as_ref()?;
+        Some((v.page, v.room_picker(), v.tab == 1, v.account.demo()))
+    }) else {
+        return false;
+    };
+    match id {
+        "m-files" => open_page(2, None, None, true),
+        "m-back" if page == 2 && !picker => open_page(2, None, None, files),
+        "m-back" => navigate(crate::mobile::MORE, None),
+        "m-bell" => action("bell"),
+        "m-tasks" if demo => popup("할 일", crate::mobile::sample_tasks()),
+        "m-tasks" => action("hb-tasks"),
+        _ if demo && page == 0 && id.starts_with("m-event-") => {
+            change(true, |v| {
+                v.navigate(3);
+                if let Some(d) = &mut v.demo_calendar {
+                    d.day = d.today;
+                    d.selected = id[8..].parse().ok();
+                    v.panel = true;
+                }
+            });
+        }
+        "hide-panel" if page == 3 => {
+            calendar::handle("cl-cancel");
+        }
+        _ if picker && (id.starts_with("room-") || id.starts_with("sub-")) => {
+            if let Some((_, n)) = id.split_once('-')
+                && let Ok(index) = n.parse()
+            {
+                open_page(2, Some(index), None, files);
+            }
+        }
+        _ if demo && page == 3 && id.starts_with("cl-") => return calendar::handle(id),
+        _ => return false,
+    }
+    true
+}
+
 fn action(id: &str) {
     if precheck::handle(id) || assistant::handle(id) {
         return;
@@ -700,6 +782,10 @@ fn action(id: &str) {
         return;
     }
     if reviews::handle(id) {
+        return;
+    }
+    #[cfg(feature = "mobile")]
+    if phone_action(id) {
         return;
     }
     if live_action(id) {
@@ -828,6 +914,7 @@ fn keyboard(e: Event) {
 
 pub fn bind() {
     let doc = document();
+    class("shell", "mobile", cfg!(feature = "mobile"));
     connection::bind();
     listen(&dialog(), "close", |_| hub::close());
     settings::bind();
@@ -919,7 +1006,6 @@ pub fn bind() {
                     "local-ai",
                     !cfg!(feature = "mobile") && info["localAi"] == true,
                 );
-                class("shell", "mobile", cfg!(feature = "mobile"));
                 if CONFIGURED.get() {
                     label("login-desc", "초대받은 계정으로 로그인하세요.");
                 }

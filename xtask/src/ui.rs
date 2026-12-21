@@ -55,6 +55,13 @@ pub fn build(dev: bool, mobile: bool) -> Result<(), Box<dyn Error>> {
     for asset in ["index.html", "screen.css", "ink.svg", "landscape.svg"] {
         fs::copy(root.join("ui/app").join(asset), output.join(asset))?;
     }
+    if mobile {
+        use std::io::Write;
+        let mut sheet = fs::OpenOptions::new()
+            .append(true)
+            .open(output.join("screen.css"))?;
+        sheet.write_all(&fs::read(root.join("ui/app/mobile.css"))?)?;
+    }
     if !mobile {
         for asset in ["notifier.html", "notifier.css", "body.svg", "arm.svg"] {
             fs::copy(root.join("ui/notifier").join(asset), output.join(asset))?;

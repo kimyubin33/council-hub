@@ -64,6 +64,10 @@ impl Account {
             .label()
     }
     pub fn allows(&self, index: usize) -> bool {
+        #[cfg(feature = "mobile")]
+        if index == crate::mobile::MORE {
+            return true;
+        }
         let Some((key, _)) = MENU.get(index) else {
             return false;
         };
@@ -81,6 +85,8 @@ pub struct View {
     pub tab: usize,
     pub selected: Option<usize>,
     pub panel: bool,
+    #[cfg(feature = "mobile")]
+    pub demo_calendar: Option<crate::calendar::Desk>,
 }
 pub fn plain(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -160,7 +166,7 @@ const EXAMPLES: [Entry; 7] = [
         body: "결산 회의용 인쇄물 30부를 신청했습니다. 부학회장 검토를 기다리고 있습니다.",
     },
 ];
-const AGENDA: [(&str, &str, &str, usize); 4] = [
+pub(crate) const AGENDA: [(&str, &str, &str, usize); 4] = [
     ("10:00", "학술제 준비 회의", "학생회실", 1),
     ("14:00", "행사장 사전 점검", "학생회관 1층", 2),
     ("17:30", "부서별 자료 취합", "전체 광장", 3),
@@ -239,16 +245,23 @@ fn articles(section: usize) -> String {
 impl View {
     pub fn new(account: Account, wide: bool) -> Self {
         Self {
+            #[cfg(feature = "mobile")]
+            demo_calendar: account.demo().then(crate::mobile::sample_calendar),
             account,
             page: 0,
             sub: 0,
             tab: 0,
             selected: None,
-            panel: wide,
+            panel: wide && !cfg!(feature = "mobile"),
         }
     }
     pub fn navigate(&mut self, page: usize) {
         if self.account.allows(page) {
+            #[cfg(feature = "mobile")]
+            if let Some(d) = &mut self.demo_calendar {
+                d.selected = None;
+                d.draft = None;
+            }
             if let Account::Server(a) = &mut self.account {
                 a.reset();
             }
@@ -256,6 +269,9 @@ impl View {
             self.sub = 0;
             self.tab = 0;
             self.selected = None;
+            if cfg!(feature = "mobile") {
+                self.panel = false;
+            }
             if matches!(page, 1..=4) && !self.account.demo() {
                 self.panel = false;
             }
@@ -265,20 +281,28 @@ impl View {
         }
     }
     pub fn list(&self) -> &'static [&'static str] {
+        if cfg!(feature = "mobile") && self.page == 4 {
+            return &["예산 현황"];
+        }
         if self.account.demo() {
-            LISTS[self.page]
+            LISTS.get(self.page).copied().unwrap_or_default()
         } else {
             &[]
         }
     }
     pub fn tabs(&self) -> &'static [&'static str] {
         if self.account.demo() {
-            TABS[self.page]
+            TABS.get(self.page).copied().unwrap_or_default()
         } else {
             &[]
         }
     }
     pub fn nav(&self) -> String {
+        #[cfg(feature = "mobile")]
+        {
+            self.bottom_tabs()
+        }
+        #[cfg(not(feature = "mobile"))]
         MENU[..7].iter().enumerate().filter(|(i,_)|self.account.allows(*i))
             .map(|(i,(glyph,label))| {
                 let badge=if i==1 && self.account.demo() {r#"<span class="count">2</span>"#}else{""};
@@ -286,6 +310,9 @@ impl View {
             }).collect()
     }
     pub fn side(&self) -> String {
+        if cfg!(feature = "mobile") && self.page == 4 {
+            return String::new();
+        }
         if let Some(a) = self.account.live() {
             return a.side(self);
         }
@@ -333,10 +360,22 @@ impl View {
         out
     }
     fn dashboard(&self) -> String {
-        let mut html = String::from(
-            r#"<div class="cover"><small>2026년 12월 19일 (토)</small><h1>안녕하세요, 지우 님</h1><p>검토할 서류 2건과 오늘 일정 4건이 있습니다.</p></div><div class="grid">"#,
+        #[cfg(feature = "mobile")]
+        let (count, rows) = self
+            .demo_calendar
+            .as_ref()
+            .map(|d| d.preview_today())
+            .unwrap_or_default();
+        #[cfg(not(feature = "mobile"))]
+        let count = AGENDA.len();
+        let mut html = format!(
+            r#"<div class="cover"><small>2026년 12월 19일 (토)</small><h1>안녕하세요, 지우 님</h1><p>검토할 서류 2건과 오늘 일정 {count}건이 있습니다.</p></div><div class="grid">"#,
         );
         html += &card("내 차례 결재", 1, entry(0, "entry") + &entry(1, "entry"));
+        #[cfg(feature = "mobile")]
+        {
+            html += &card("오늘 일정", 3, rows);
+        }
         html += &card("예산 집행 현황", 4, budget());
         html += "</div>";
         html += &card(
@@ -347,6 +386,20 @@ impl View {
         html
     }
     pub fn main(&self) -> String {
+        if self.room_picker() {
+            return String::new();
+        }
+        #[cfg(feature = "mobile")]
+        {
+            if self.page == crate::mobile::MORE {
+                return self.more();
+            }
+            if self.page == 3
+                && let Some(d) = &self.demo_calendar
+            {
+                return d.phone_month(true);
+            }
+        }
         if let Some(a) = self.account.live() {
             return a.main(self);
         }
@@ -431,6 +484,12 @@ impl View {
         }
     }
     pub fn panel_html(&self) -> String {
+        #[cfg(feature = "mobile")]
+        if self.page == 3
+            && let Some(d) = &self.demo_calendar
+        {
+            return self.wrap_panel(d.panel());
+        }
         let (title, body) = if let Some(a) = self.account.live() {
             a.panel(self)
         } else if let Some(n) = self.selected {
@@ -455,7 +514,7 @@ impl View {
             } else {
                 ("도우미", assistant())
             }
-        } else if self.page == 0 || self.page == 5 {
+        } else if !cfg!(feature = "mobile") && (self.page == 0 || self.page == 5) {
             (
                 "오늘 일정",
                 format!(
@@ -467,8 +526,20 @@ impl View {
         } else {
             ("도우미", assistant())
         };
+        self.wrap_panel((title, body))
+    }
+    fn wrap_panel(&self, (title, body): (&str, String)) -> String {
+        let actions = if cfg!(feature = "mobile")
+            && self.account.demo()
+            && self.page == 1
+            && matches!(self.selected, Some(0 | 1))
+        {
+            r#"<div class="decision-buttons"><button id="m-demo-reject" disabled>반려</button><button id="m-demo-approve" class="primary" disabled>승인</button></div>"#
+        } else {
+            ""
+        };
         format!(
-            r#"<div class="glass card"><div class="row"><h2>{title}</h2><button class="icon" id="hide-panel" aria-label="패널 닫기">{}</button></div>{body}</div>"#,
+            r#"<div class="glass card"><div class="row"><h2>{title}</h2><button class="icon" id="hide-panel" aria-label="패널 닫기">{}</button></div>{body}</div>{actions}"#,
             icon("close")
         )
     }
@@ -506,6 +577,32 @@ impl View {
             out
         }
     }
+    pub fn navigate_to(&mut self, page: usize, section: Option<usize>, files: bool) {
+        self.navigate(page);
+        if self.page != page {
+            return;
+        }
+        if page == 2 {
+            self.select_room(section, usize::from(files));
+        } else if let Some(i) = section {
+            self.sub = i;
+        }
+    }
+    // Never treat the first accessible room as selected while browsing on a phone.
+    const NO_ROOM: usize = usize::MAX;
+    pub fn select_room(&mut self, room: Option<usize>, tab: usize) {
+        if self.page == 2 {
+            self.sub = room.unwrap_or(if cfg!(feature = "mobile") {
+                Self::NO_ROOM
+            } else {
+                0
+            });
+            self.tab = tab;
+        }
+    }
+    pub fn room_picker(&self) -> bool {
+        self.page == 2 && self.sub == Self::NO_ROOM
+    }
 }
 
 fn assistant() -> String {
@@ -519,18 +616,34 @@ fn assistant() -> String {
 mod tests {
     use super::*;
     #[test]
+    fn rule_link_keeps_the_requested_chapter_after_room_navigation() {
+        let mut view = View::new(crate::tests::fixture(Role::President, false), false);
+        view.navigate_to(2, None, false);
+        let Some(chapter) = crate::rules::bylaw(19) else {
+            panic!("missing bylaw")
+        };
+        view.navigate_to(6, Some(chapter), false);
+        assert_eq!(view.sub, chapter);
+        assert!(view.main().contains(&format!("id=\"ru-{chapter}-19\"")));
+    }
+    #[test]
     fn demo_pages_and_details_are_navigable() {
         let mut view = View::new(Account::preview(), false);
-        assert_eq!(view.nav().matches("id=\"page-").count(), 7);
+        assert_eq!(
+            view.nav().matches("id=\"page-").count(),
+            if cfg!(feature = "mobile") { 5 } else { 7 }
+        );
         for i in 0..MENU.len() {
             view.navigate(i);
             assert_eq!(view.page, i);
             assert!(!view.main().is_empty());
             if !view.list().is_empty() {
-                assert!(!view.side().is_empty());
+                assert!(cfg!(feature = "mobile") && i == 4 || !view.side().is_empty());
                 for sub in 0..view.list().len() {
                     view.sub = sub;
-                    assert!(view.main().contains(view.list()[sub]));
+                    if !cfg!(feature = "mobile") || i != 3 {
+                        assert!(view.main().contains(view.list()[sub]));
+                    }
                 }
             }
         }
@@ -550,7 +663,10 @@ mod tests {
     fn server_session_does_not_inherit_demo_data_or_menus() {
         let account = crate::tests::fixture(Role::Admin, false);
         let mut v = View::new(account, true);
-        assert_eq!(v.nav().matches("id=\"page-").count(), 1);
+        assert_eq!(
+            v.nav().matches("id=\"page-").count(),
+            if cfg!(feature = "mobile") { 2 } else { 1 }
+        );
         v.navigate(2);
         assert_eq!(v.page, 0);
         assert!(v.side().is_empty() && !v.matches("").contains("학술제"));
@@ -561,6 +677,8 @@ mod tests {
         v.account = crate::tests::fixture(Role::DeptLead, false);
         v.navigate(2);
         assert_eq!(v.page, 2);
+        v.select_room(None, 0);
+        assert_eq!(v.room_picker(), cfg!(feature = "mobile"));
         assert!(v.side().contains("기획부") && v.account.allows(7));
     }
 }

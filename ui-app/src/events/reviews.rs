@@ -418,7 +418,7 @@ fn apply(job: &Value, data: Value) -> Result<Option<Value>, String> {
                 return Err(INVALID.into());
             }
             desk(|d, w| d.open(file, w.profile.member.user_id)).ok_or(INVALID)??;
-            refresh(Some(true));
+            refresh(Some(!cfg!(feature = "mobile")));
         }
         "create" | "edit" => {
             let id = document_id(&data["id"])?;
@@ -715,6 +715,13 @@ fn commit(op: &str) {
 pub fn handle(id: &str) -> bool {
     if !active() {
         return false;
+    }
+    if cfg!(feature = "mobile") && matches!(id, "review-approve" | "review-confirm-approve") {
+        notice(
+            "warning",
+            "기기 인증을 연결하기 전까지 승인은 데스크톱에서 진행하세요.",
+        );
+        return true;
     }
     if matches!(id, "minimize" | "maximize" | "dismiss" | "warning") {
         return false;

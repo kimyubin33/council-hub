@@ -19,11 +19,25 @@ fn get<T>(f: impl FnOnce(&Desk) -> T) -> Option<T> {
     VIEW.with_borrow(|s| {
         let v = s.as_ref()?;
         (v.page == 3).then_some(())?;
+        #[cfg(feature = "mobile")]
+        if let Some(d) = &v.demo_calendar {
+            return Some(f(d));
+        }
         Some(f(&v.account.live()?.calendar))
     })
 }
 fn edit(reset: bool, panel: Option<bool>, f: impl FnOnce(&mut Desk)) {
     change(reset, |v| {
+        #[cfg(feature = "mobile")]
+        if v.page == 3
+            && let Some(d) = &mut v.demo_calendar
+        {
+            f(d);
+            if let Some(p) = panel {
+                v.panel = p;
+            }
+            return;
+        }
         if let Account::Server(a) = &mut v.account
             && v.page == 3
         {
@@ -213,11 +227,19 @@ fn form() -> Result<Value, &'static str> {
     Ok(v)
 }
 fn save(v: Value, delete: bool) {
-    let Some(term) = term() else { return };
     if raw(&v["details"]["title"]).is_empty() {
         error("일정 제목을 입력하세요.");
         return;
     }
+    #[cfg(feature = "mobile")]
+    if term().is_none() && !delete {
+        edit(true, Some(false), |d| {
+            clean(d);
+            d.preview_add(v);
+        });
+        return;
+    }
+    let Some(term) = term() else { return };
     let mut body = json!({"revision":v["revision"]});
     if !delete {
         body["details"] = v["details"].clone();
@@ -382,11 +404,16 @@ pub(super) fn handle(id: &str) -> bool {
             let next = match id {
                 "cl-prev" => first(first(day) - DAY),
                 "cl-next" => first(first(day) + 32 * DAY),
-                "cl-today" => today(),
+                "cl-today" => get(|d| d.today)
+                    .filter(|_| term().is_none())
+                    .unwrap_or_else(today),
                 _ => day,
             };
             if (1970..=9998).contains(&date(next).year()) {
-                edit(false, Some(false), |d| d.day = next);
+                edit(term().is_none(), Some(false), |d| {
+                    clean(d);
+                    d.day = next
+                });
                 load();
             }
         }
@@ -473,7 +500,14 @@ pub(super) fn handle(id: &str) -> bool {
         }
         _ if id.starts_with("cl-day-") => {
             if let Ok(t) = id[7..].parse() {
-                add(t, t, true)
+                if cfg!(feature = "mobile") {
+                    edit(true, Some(false), |d| {
+                        clean(d);
+                        d.day = t;
+                    });
+                } else {
+                    add(t, t, true)
+                }
             }
         }
         _ if id.starts_with("cl-more-") => {

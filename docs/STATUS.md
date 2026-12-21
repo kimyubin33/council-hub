@@ -8,6 +8,10 @@ alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](up
 
 ## 6단계 모바일
 
+6-2에서 [Android 하단 탭 다섯 개와 사용 안내](../apps/mobile/README.md)를 추가했다. 에뮬레이터에서 체험 계정으로 [홈](screenshots/android-home.png), [결재 상세](screenshots/android-review.png), [방 목록](screenshots/android-rooms.png)과 [대화](screenshots/android-chat.png), [일정](screenshots/android-calendar.png), [더보기](screenshots/android-more.png)를 확인했다. 날짜를 선택하고 키보드로 입력한 체험 일정을 추가해 날짜의 점과 목록이 함께 갱신되는 것을 확인했다.
+
+규율 검색 결과에서 해당 장과 조항으로 이동하는 검사를 추가했다. 모바일 화면 테스트 66개와 데스크톱 화면 테스트 64개가 통과했다. 브라우저에서 320~760픽셀 너비의 탭 전환을 시험했다. 모의 서버로 방 선택 전 대화 조회 차단, 읽기 전용 방의 입력창 제외, 메시지 전송, 일정 저장 요청, 반려 사유 길이 검사와 모바일 승인 비활성화를 확인했다. 실제 기기와 시험 서버 계정은 사용하지 않았다. 영수증 촬영과 기기 인증은 각각 6-3과 6-4에서 연결한다.
+
 6-1에서 [Android 개발판 빌드](../apps/mobile/README.md)를 구성했다. ARM64 디버그 APK의 서명과 앱 식별자를 검증하고, 의존성 목록과 화면 파일, APK 안의 네이티브 라이브러리에서 자체 AI가 제외됐는지 검사했다. Android API 37 에뮬레이터에 설치해 [한국어 로그인 화면](screenshots/android-login.png)과 도움말을 확인했다. 모바일 화면 테스트 62개, 데스크톱 화면 테스트 63개, Windows 데스크톱 일반 테스트 45개가 통과했다.
 
 이번 APK는 서버 설정 없이 만들었으므로 가상 계정으로만 체험할 수 있다. 실제 기기와 시험 서버를 이용한 로그인 검증은 남아 있다. 생체 인증을 연결하기 전까지 결재 승인은 데스크톱에서 진행한다.
@@ -286,6 +290,6 @@ Windows에서 전체 화면이 활성화되면 미리보기가 보류되는 것�
 - [x] 로컬 비밀값 검사 통과.
 - [ ] GitHub push 후 세 OS의 fmt·clippy·test 검사 통과.
 
-Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 구현 항목은 6-2 모바일 하단 탭과 홈·결재·대화·일정 화면 배치다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
+Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 구현 항목은 6-3 영수증 촬영과 테두리 자르기, 증빙 등록이다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
 
 이 PC의 PATH에서 Git 경로 앞에 닫히지 않은 따옴표가 있어 Rust 검사 프로세스가 Git을 찾지 못했다. 현재 프로세스에서 Git 경로를 맨 앞에 두면 직접 실행이 가능하다. 시스템 설정은 유지하고 [Windows 검사 스크립트](../scripts/check.ps1)로 프로젝트 파일 목록을 전달해 전체 검사를 실행했다.

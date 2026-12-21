@@ -34,6 +34,16 @@ fn scoped_table_warns_at_eighty_and_renders_reversals_as_text() -> Result {
     let line = &d.period().ok_or("period")?.lines[0];
     assert!(!line.id.to_string().is_empty());
     let html = d.main("시험");
+    #[cfg(feature = "mobile")]
+    for action in [
+        "budget-open",
+        "lg-open",
+        "bk-open",
+        "cl-open",
+        "expense-list-open",
+    ] {
+        assert!(!html.contains(action));
+    }
     assert!(html.contains("budget-rate warn") && html.contains("80%") && html.contains("15,000원"));
     assert!(!html.contains("<i>"));
     let p = &mut d.data.as_mut().ok_or("data")?.periods[0];

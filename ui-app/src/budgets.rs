@@ -200,14 +200,19 @@ impl Desk {
         } else {
             format!("{}차 확정", p.revision)
         };
-        let evidence = if data.can_view_evidence {
+        let management = if cfg!(feature = "mobile") {
+            ""
+        } else {
+            r#"<button id="lg-open">장부</button><button id="bk-open">통장 대조</button><button id="cl-open">마감·결산</button><button id="expense-list-open">지출 결의</button>"#
+        };
+        let evidence = if data.can_view_evidence && !cfg!(feature = "mobile") {
             r#"<button id="rc-queue">증빙함</button>"#
         } else {
             ""
         };
         let action = if p.pending {
             r#"<span class="tag">공동 결재 중</span>"#.into()
-        } else if data.can_propose {
+        } else if data.can_propose && !cfg!(feature = "mobile") {
             format!(
                 r#"<button id="budget-open" class="primary">{}</button>"#,
                 if p.revision == 0 {
@@ -227,7 +232,7 @@ impl Desk {
         format!(
             r#"<section class="budget-page">
           <div class="row"><div><small>{term} · {scope}</small><h1>예산</h1></div>
-          <div class="budget-actions"><button class="icon" id="budget-refresh" aria-label="예산 새로고침">{}</button><button id="lg-open">장부</button><button id="bk-open">통장 대조</button><button id="cl-open">마감·결산</button><button id="expense-list-open">지출 결의</button>{evidence}{action}</div></div>
+          <div class="budget-actions"><button class="icon" id="budget-refresh" aria-label="예산 새로고침">{}</button>{management}{evidence}{action}</div></div>
           <div class="tabs"><button id="budget-term-1" aria-pressed="{}">1학기</button><button id="budget-term-2" aria-pressed="{}">2학기</button><span class="tag">{status}</span></div>
           {message}<dl class="glass budget-totals">{}</dl>
           <div class="row budget-label"><h2>부서별 집행 현황</h2><small>잔액 = 배정액 − 집행액 − 결의 중</small></div>
