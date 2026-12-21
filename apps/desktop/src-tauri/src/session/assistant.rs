@@ -2,6 +2,7 @@
 //! model-generated markup or a partial, unverified answer into the WebView.
 use super::*;
 use ai::amounts::{Sheet, Source, mentions_amount};
+mod grounded;
 use ai::{Route, Task};
 use core_types::workspace::{ReviewAdvice, ReviewSubject};
 use core_types::{AiRequestId, RoomId};
@@ -20,6 +21,12 @@ const MAX_REPLY: usize = 32 * 1024;
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Usage,
+    Minutes {
+        id: u32,
+        provider: String,
+        meeting_id: core_types::MeetingId,
+        revision: i32,
+    },
     Figures {
         source: Source,
     },
@@ -147,18 +154,12 @@ impl Scope<'_> {
         {
             return Err(UNAVAILABLE);
         }
-        let response = self
-            .post("finance")
-            .header("idempotency-key", AiRequestId::generate().to_string())
-            .timeout(Duration::from_secs(180))
-            .json(&json!({"source":source,"provider":provider,"question":question}))
-            .send()
-            .await
-            .map_err(|_| NETWORK)?;
-        if response.status() != StatusCode::OK {
-            return Err(failure(response).await);
-        }
-        let answer: FinancialAnswer = decode(response).await?;
+        let answer: FinancialAnswer = self
+            .structured(
+                "finance",
+                json!({"source":source,"provider":provider,"question":question}),
+            )
+            .await?;
         let usage = self.usage().await?;
         // Re-authorize the same row after inference. A value from before a
         // reservation, reversal or permission change is no longer sufficient.
@@ -284,6 +285,9 @@ impl Scope<'_> {
         let question = question.trim();
         if question.is_empty() || question.len() > 2048 {
             return Err("질문을 입력하거나 길이를 줄여 주세요.");
+        }
+        if task == Task::InterpretRules {
+            return self.interpret(provider, question).await;
         }
         let answer = match task.route() {
             Route::Local
@@ -411,6 +415,12 @@ async fn failure(response: reqwest::Response) -> &'static str {
             Some("AI_PERSONAL_LIMIT") => "이번 달 개인 클라우드 사용 한도에 도달했습니다.",
             Some("AI_DISABLED") => UNAVAILABLE,
             Some("AI_AMOUNT_UNVERIFIED") => AMOUNT,
+            Some("AI_NO_EVIDENCE") => {
+                "근거 조항을 확인할 수 없습니다. 조항 번호나 핵심어를 넣어 다시 질문하세요."
+            }
+            Some("AI_INVALID_DRAFT") => {
+                "AI 초안의 근거와 형식을 확인할 수 없습니다. 직접 작성하거나 다시 요청하세요."
+            }
             _ => INCOMPLETE,
         },
     }
@@ -476,7 +486,10 @@ pub async fn ai_panel(
     let answer = match request {
         Action::Usage => scope.usage().await?,
         Action::Figures { source } => json!(scope.figures(source).await?),
-        Action::Ask { id, .. } | Action::Precheck { id, .. } | Action::Finance { id, .. } => {
+        Action::Ask { id, .. }
+        | Action::Precheck { id, .. }
+        | Action::Finance { id, .. }
+        | Action::Minutes { id, .. } => {
             let (tx, rx) = oneshot::channel();
             {
                 let mut slot = jobs.0.lock().await;
@@ -493,6 +506,12 @@ pub async fn ai_panel(
                         question,
                         ..
                     } => scope.ask(&window, *task, provider, question).await,
+                    Action::Minutes {
+                        provider,
+                        meeting_id,
+                        revision,
+                        ..
+                    } => scope.minutes(provider, *meeting_id, *revision).await,
                     Action::Finance {
                         source,
                         provider,

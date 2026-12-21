@@ -277,6 +277,9 @@ fn update() {
             )
         } else if limit {
             ("이번 달 클라우드 한도에 도달했습니다.", false)
+        } else if p.tool==Some("interpret_rules"){
+            if selected {("규정 해석은 방 선택을 해제한 뒤 요청하세요.",false)}
+            else{("질문과 관련 조항을 외부 AI에 보냅니다. 개인정보는 지우고 질문하세요.",true)}
         } else if p.tool==Some("assess_budget_fit") {
             if selected {("회계 자료를 확인하려면 방 선택을 해제하세요.",false)}
             else if p.screen.accounting.as_ref().is_some_and(|(s,_)|s["kind"]=="ledger"){
@@ -314,6 +317,7 @@ fn update() {
             ("ai-proof", "proofread"),
             ("ai-budget", "assess_budget_fit"),
             ("ai-review", "review_document"),
+            ("ai-interpret","interpret_rules"),
         ] {
             if document().get_element_by_id(id).is_some() {
                 attr(
@@ -428,7 +432,9 @@ fn send() {
                         p.turns.remove(0);
                     }
                     p.turns.push((q, reply));
-                    p.tool = None;
+                    if p.tool != Some("interpret_rules") {
+                        p.tool = None;
+                    }
                 });
                 history();
                 label("ai-status", "");
@@ -473,6 +479,19 @@ fn tool(id: &str) {
                 ("proofread", s)
             }
         }
+        "ai-interpret" => {
+            if !select("ai-room").value().is_empty() {
+                label("ai-status", "규정 해석은 방 선택을 해제한 뒤 요청하세요.");
+                return;
+            }
+            let prompt = if text.trim().is_empty() && document().get_element_by_id("ru-q").is_some()
+            {
+                input("ru-q").value()
+            } else {
+                text
+            };
+            ("interpret_rules", prompt)
+        }
         "ai-budget" => {
             if !select("ai-room").value().is_empty() {
                 label("ai-status", "회계 설명을 요청하려면 방 선택을 해제하세요.");
@@ -502,6 +521,9 @@ fn tool(id: &str) {
         match task {
             "review_document" => "검토할 본문을 확인한 뒤 보내세요. AI 의견만 제공됩니다.",
             "proofread" => "다듬을 문장을 확인한 뒤 보내세요.",
+            "interpret_rules" => {
+                "상황과 핵심어를 적으세요. 예를 들어 ‘긴급 조치는 언제 승인받아야 하나요?’"
+            }
             _ => "보내기를 누르면 시작합니다.",
         },
     );
@@ -574,6 +596,15 @@ fn source(index: &str) {
     }
 }
 pub(super) fn handle(id: &str) -> bool {
+    if id == "ru-interpret" {
+        if !by("ai-open").hidden() && !PANEL.with_borrow(|p| p.sending) {
+            if by("ai-dock").hidden() {
+                open();
+            }
+            tool("ai-interpret");
+        }
+        return true;
+    }
     if !id.starts_with("ai-") {
         return false;
     }

@@ -21,6 +21,8 @@ pub enum ErrorCode {
     AiMonthlyLimit,
     AiPersonalLimit,
     AiAmountUnverified,
+    AiNoEvidence,
+    AiInvalidDraft,
     Internal,
     ServiceUnavailable,
 }
@@ -45,6 +47,10 @@ impl ErrorCode {
             Self::AiMonthlyLimit => "학생회 월간 AI 한도가 부족합니다.",
             Self::AiPersonalLimit => "개인 월간 AI 한도가 부족합니다.",
             Self::AiAmountUnverified => "금액 확인에 실패해 답변을 표시하지 않았습니다.",
+            Self::AiNoEvidence => {
+                "근거 조항을 확인할 수 없습니다. 조항 번호나 핵심어를 넣어 다시 질문하세요."
+            }
+            Self::AiInvalidDraft => "AI 초안의 근거와 형식을 확인할 수 없어 표시하지 않았습니다.",
             Self::Internal => "요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.",
             Self::ServiceUnavailable => "서비스를 이용할 수 없습니다. 잠시 후 다시 시도하세요.",
         }

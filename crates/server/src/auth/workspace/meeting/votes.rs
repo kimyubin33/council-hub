@@ -276,6 +276,17 @@ pub(super) async fn act(
     Ok(())
 }
 
+pub(super) async fn summaries(db: &mut PgConnection, id: Uuid, n: usize) -> AuthResult<Vec<Value>> {
+    let mut out = vec![];
+    for p in polls(db, id).await? {
+        if !p.closed {
+            return Err(CONFLICT);
+        }
+        out.push(json!({"agenda":p.position,"title":p.title,"result":p.result(n)}));
+    }
+    Ok(out)
+}
+
 pub(super) async fn report(
     db: &mut PgConnection,
     m: &Meeting,

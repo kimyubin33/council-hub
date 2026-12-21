@@ -55,6 +55,7 @@
 - [전송 전 가림](../crates/server/src/cloud/mask.rs)은 모든 메시지에 적용됩니다. 전각 숫자와 보이지 않는 구분자를 정리하고 공백·하이픈·괄호 등으로 이어진 7자리 이상 숫자, 학번·계좌·전화 등 표시 바로 뒤의 4자리 이상 숫자를 `[개인정보]`로 바꿉니다. 일부 날짜와 긴 금액도 가려질 수 있습니다. 이름, 주소, 문장으로 쓴 번호 등 모든 개인정보를 식별하지 못하므로 민감한 내용은 입력하지 마세요.
 - 성공 시 `text/event-stream`으로 `start`(요청 ID·모델·확보한 금액), `delta`(텍스트 조각), `done`(입출력 토큰·비용) 순서로 보냅니다. 중간 오류가 생기면 `done` 대신 `error`만 보냅니다. 제공자의 오류 원문이나 키는 전달하지 않습니다. 중간 텍스트는 검증 전입니다.
 - 선택한 예산 항목과 전표를 설명하는 [회계 금액 대조](ai-amounts.md)는 별도 `/ai/finance` 경로를 사용합니다. 서버가 완성된 답변과 금액을 대조한 뒤 JSON으로 반환합니다.
+- [규정 해석과 회의록 초안](ai-guidance.md)은 각각 `POST /api/v1/ai/interpret?term_id=…`에 `provider`, `question`을, `POST /api/v1/rooms/{room_id}/ai/minutes?term_id=…`에 `provider`, `meeting_id`, `revision`을 보냅니다. 같은 인증과 요청별 `Idempotency-Key`를 사용합니다. 서버가 근거 자료를 조회하고 결과를 검증한 뒤 JSON으로 반환합니다. 근거 부족은 `AI_NO_EVIDENCE`, 초안 형식 오류는 `AI_INVALID_DRAFT`로 표시합니다. 두 작업을 일반 `/ai/chat`으로 요청하면 거절합니다.
 - 본문 오류는 400, 인증·권한 오류는 401·403, 중복 요청은 409, 한도 부족은 429, 사용할 수 없는 제공자는 503으로 응답합니다. 오류 코드는 `AI_PERSONAL_LIMIT`, `AI_MONTHLY_LIMIT`, `AI_DISABLED` 등입니다.
 
 ## 검사

@@ -67,7 +67,7 @@ pub fn page(d: &Value, selected: usize) -> String {
         format!("제{}판 · 시행 중", edition(d))
     };
     let tools = if d["write"] == true {
-        r#"<button id="ru-history">발의·이력</button><button id="ru-import">가져오기</button>"#
+        r#"<button id="ru-interpret">규정 해석 묻기</button><button id="ru-history">발의·이력</button><button id="ru-import">가져오기</button>"#
     } else {
         ""
     };

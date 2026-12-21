@@ -4,6 +4,8 @@
 
 [제정 미리보기](screenshots/rules-preview.png) · [시행판 열람](screenshots/rules-book.png) · [개정 전후](screenshots/rules-change.png) · [공고](screenshots/rules-history.png) · [공동 발의](screenshots/rules-signatures.png)
 
+**규정 해석 묻기**를 누르면 검색어를 [AI 도우미](ai-guidance.md)의 질문 칸으로 옮긴다. 모델과 질문을 확인하고 **보내기**를 누른 뒤 답변 아래 근거 조항을 펼쳐 본다. 의결 전 초안은 그 상태를 표시한다.
+
 ## 처음 제정할 때
 
 1. 현 임기 구성원으로 로그인한다. 의결 전에는 [원문](../규율.md) 초안이 표시된다. **원문 내보내기 .md**로 현재 양식을 받을 수 있다.

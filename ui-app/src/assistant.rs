@@ -54,8 +54,9 @@ pub fn shell(
         4 => r#"<button id="ai-budget">이 항목 설명</button>"#,
         2 if tab == 0 => r#"<button id="ai-summary">대화 요약</button>"#,
         5 => {
-            r#"<button id="ai-summary">대화 요약</button><button id="ai-proof">문장 다듬기</button>"#
+            r#"<button id="ai-summary">대화 요약</button><button id="ai-proof">문장 다듬기</button><button id="ai-interpret">규정 해석</button>"#
         }
+        6 => r#"<button id="ai-interpret">규정 해석</button>"#,
         _ => "",
     };
     let personal = if demo {
@@ -178,6 +179,21 @@ pub fn message(index: usize, q: &str, reply: &Value) -> String {
         content(index, reply)
             .unwrap_or_else(|| "<p>금액 확인에 실패해 답변을 표시하지 않았습니다.</p>".into())
     );
+    if let Some(rows) = reply["citations"].as_array().filter(|s| !s.is_empty()) {
+        s += &format!(
+            r#"<section class="ai-citations"><b>근거 조항 {}개</b>"#,
+            rows.len()
+        );
+        for row in rows {
+            s += &format!(
+                r#"<details><summary><small>{}</small>{}</summary><div class="ai-original-rule">{}</div></details>"#,
+                plain(raw(&row["document"])),
+                plain(raw(&row["title"])),
+                crate::reviews::markdown_table(raw(&row["body"]))
+            );
+        }
+        s += "<small>AI 해석과 원문이 다르면 원문을 따르세요. 의결 전 초안은 참고용입니다.</small></section>";
+    }
     if let Some(rows) = reply["sources"].as_array().filter(|s| !s.is_empty()) {
         s += &format!("<details><summary>참고 자료 {}개</summary>", rows.len());
         for (i, row) in rows.iter().enumerate() {
@@ -202,6 +218,17 @@ pub fn message(index: usize, q: &str, reply: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn citations_render_original_text_without_interpreting_markup() {
+        let reply = json!({"text":"절차 확인","citations":[{"document":"의결 전 초안","title":"제12조 (긴급 조치)","body":"<script>링크</script>"}]});
+        let html = message(0, "질문", &reply);
+        assert!(
+            html.contains("제12조")
+                && html.contains("&lt;script&gt;")
+                && !html.contains("<script>")
+        );
+        assert!(shell(6, 0, &[], None, false).contains("ai-interpret"));
+    }
     #[test]
     fn money_uses_db_fields_and_ignores_raw_text_and_links() {
         let mut r = json!({"provider":"google","model":"예시","text":"1,000원",

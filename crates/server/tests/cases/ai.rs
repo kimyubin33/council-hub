@@ -36,6 +36,42 @@ impl AiProvider for Mock {
             panic!("missing question")
         };
         match question.as_str() {
+            q if matches!(
+                request.task(),
+                ai::Task::DraftMinutes | ai::Task::InterpretRules
+            ) =>
+            {
+                let answer = if request.task() == ai::Task::DraftMinutes {
+                    let doc: Value = serde_json::from_str(q).unwrap();
+                    assert!(q.contains("운동장 예약") && q.contains("[개인정보]"));
+                    for private in [
+                        "정정 전",
+                        "회의 밖",
+                        "010-1234",
+                        "named",
+                        "excluded",
+                        "voted",
+                    ] {
+                        assert!(!q.contains(private));
+                    }
+                    assert_eq!(doc["polls"][0]["title"], "운동장 사용");
+                    json!({"notes":[{"agenda":1,"discussion":"운동장 사용 논의","decision":"예약하기로 함"}],
+                      "tasks":[{"title":"운동장 예약","owner":doc["speech"][0]["speaker"],"statement":1}]})
+                } else {
+                    assert!(q.contains("긴급 조치") && !q.contains("010-1234"));
+                    let index = if q.contains("범위밖") { 99 } else { 1 };
+                    json!({"answer":"긴급한 상황인지 먼저 확인하세요.","citations":[index]})
+                };
+                return Ok(stream::iter([
+                    Ok(Event::Text(answer.to_string())),
+                    Ok(Event::Finished(Usage {
+                        input_tokens: 120,
+                        output_tokens: 50,
+                        cost: Money::new(1).unwrap(),
+                    })),
+                ])
+                .boxed());
+            }
             q if q.starts_with("대상 ") => {
                 let Some(Message::System(rules)) = request.messages().first() else {
                     panic!("missing figures")
@@ -649,5 +685,114 @@ async fn financial_answers_are_bound_to_the_selected_row_and_hide_the_entire_mis
         f.get(&lead, &f.collection("ai/usage"), 200).await["personal"]["spent_won"],
         2
     );
+    f.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn rule_questions_use_only_selected_articles_and_reject_invented_citations() -> Result {
+    let mut f = Fixture::managed().await?;
+    let mock = attach(&mut f);
+    let (admin, chair, _) = enable(&f).await;
+    let path = f.collection("ai/interpret");
+    for task in ["interpret_rules", "draft_minutes"] {
+        let mut unbound = ask("근거 없는 요청");
+        unbound["task"] = json!(task);
+        f.post(&f.collection("ai/chat"), &chair, unbound, 400).await;
+    }
+    let ask = |question: &str| json!({"provider":"openai","question":question});
+    let question = ask("긴급 조치로 처리할 수 있나요? 연락처 010-1234-5678");
+    f.post(&path, &admin, question.clone(), 403).await;
+    f.post(&path, &chair, ask("zxqvzz_미등록용어"), 422).await;
+    f.post(&path, &chair, ask("세칙 제999조 긴급 조치"), 422)
+        .await;
+    let mut bad = question.clone();
+    bad["articles"] = json!(["임의 조항"]);
+    f.post(&path, &chair, bad, 400).await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 0);
+    let out = f.post(&path, &chair, question, 200).await;
+    assert!(text(&out["citations"][0]["title"]).contains("긴급 조치"));
+    assert!(!text(&out["citations"][0]["body"]).is_empty());
+    let err = f.post(&path, &chair, ask("긴급 조치 범위밖"), 422).await;
+    assert_eq!(err["error"]["code"], "AI_NO_EVIDENCE");
+    assert!(err.get("text").is_none());
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 2);
+    f.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn only_facilitator_can_draft_minutes_from_current_meeting_without_posting() -> Result {
+    let mut f = Fixture::managed().await?;
+    let mock = attach(&mut f);
+    let (_, chair, vice) = enable(&f).await;
+    let mut users = vec![chair, vice];
+    for i in 2..7 {
+        users.push(f.sign_in(i).await);
+    }
+    let room = f.room("전체 광장").await?;
+    let chat = format!("rooms/{room}/messages");
+    f.post(&chat, &users[0], json!({"body":"회의 밖"}), 200)
+        .await;
+    let invite = (0..7).map(|n| f.user(n)).collect::<Vec<_>>();
+    let m = f
+        .post(
+            &format!("rooms/{room}/meetings"),
+            &users[0],
+            json!({"title":"행사 준비","agenda":["장소 선정"],"invited":invite}),
+            200,
+        )
+        .await;
+    let id = text(&m["id"]);
+    let url = format!("meetings/{id}");
+    for user in &users {
+        f.post(&format!("{url}/join"), user, json!({"consent":true}), 200)
+            .await;
+    }
+    f.post(
+        &format!("{url}/start"),
+        &users[0],
+        json!({"revision":1}),
+        200,
+    )
+    .await;
+    let path = f.collection(&format!("rooms/{room}/ai/minutes"));
+    let query = |revision| json!({"meeting_id":id,"revision":revision,"provider":"openai"});
+    f.post(&path, &users[0], query(2), 409).await;
+    let msg = f
+        .post(&chat, &users[1], json!({"body":"정정 전"}), 200)
+        .await;
+    f.change("PATCH",&format!("messages/{}",text(&msg["id"])),&users[1],
+        json!({"version":1,"body":"2027-03-02까지 제가 운동장 예약하겠습니다. 연락처 010-1234-5678"}),"correct",200).await;
+    f.post(&format!("{url}/votes"),&users[0],json!({"revision":2,"secret":true,"title":"운동장 사용","options":["찬성","반대"],"deadline":now()+3600,"excluded":[]}),200).await;
+    let state = f.get(&users[0], &url, 200).await;
+    let vote = format!("votes/{}", text(&state["meeting"]["polls"][0]["id"]));
+    for user in &users {
+        f.post(&format!("{vote}/ballots"), user, json!({"choice":0}), 200)
+            .await;
+    }
+    f.post(&format!("{vote}/close"), &users[0], json!({}), 200)
+        .await;
+    f.post(&format!("{url}/end"), &users[0], json!({"revision":2}), 200)
+        .await;
+    f.post(&path, &users[1], query(3), 403).await;
+    f.post(&path, &users[0], query(2), 409).await;
+    let other = f.room("기획부").await?;
+    f.post(
+        &f.collection(&format!("rooms/{other}/ai/minutes")),
+        &users[0],
+        query(3),
+        404,
+    )
+    .await;
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 0);
+    let result = f.post(&path, &users[0], query(3), 200).await;
+    assert_eq!(result["tasks"][0]["owner"], f.user(1));
+    assert_eq!(result["tasks"][0]["due"], "2027-03-02");
+    let state = f.get(&users[0], &url, 200).await;
+    assert_eq!(state["meeting"]["phase"], "draft");
+    assert_eq!(state["meeting"]["revision"], 3);
+    assert!(state["meeting"]["minutes"].is_null());
+    assert_eq!(mock.calls.load(Ordering::SeqCst), 1);
     f.finish().await
 }

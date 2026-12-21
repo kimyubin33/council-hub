@@ -1,6 +1,7 @@
 use super::*;
 use crate::meeting::{self as view, esc, online, phase, raw, rows};
 use wasm_bindgen::closure::Closure;
+mod draft;
 mod forms;
 
 #[derive(Default)]
@@ -18,6 +19,7 @@ struct Desk {
 thread_local! {static DESK:RefCell<Desk>=RefCell::default();}
 
 pub(super) fn clear() {
+    draft::reset();
     DESK.set(Desk::default());
 }
 
@@ -385,6 +387,7 @@ pub(super) fn handle(s: Scope, id: &str) {
     }
     let m = selected();
     match id {
+        _ if id.starts_with("mt-ai-") => draft::handle(s, &m, id),
         "mt-dismiss" => dialog().close(),
         "mt-create" => forms::create(s),
         "mt-submit" => forms::submit(s),
@@ -485,6 +488,11 @@ pub(super) fn handle(s: Scope, id: &str) {
 }
 
 pub(super) fn bind() {
+    listen(&dialog(), "close", |_| {
+        if !dialog().open() {
+            draft::reset();
+        }
+    });
     let tick = Closure::wrap(Box::new(|| {
         let Some(s) = scope() else {
             return;

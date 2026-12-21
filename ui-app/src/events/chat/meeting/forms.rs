@@ -238,12 +238,21 @@ fn task_row(m: &Value, i: usize, t: &Value) -> String {
     )
 }
 pub(super) fn add_task(m: &Value) {
+    insert_task(m, &Value::Null);
+}
+pub(super) fn insert_task(m: &Value, task: &Value) -> bool {
     let Some(i) = (0..40).find(|i| !exists(&format!("mt-task-{i}"))) else {
         error("할 일은 최대 40개까지 추가할 수 있습니다.");
-        return;
+        return false;
     };
-    let _ = by("mt-tasks").insert_adjacent_html("beforeend", &task_row(m, i, &Value::Null));
+    if by("mt-tasks")
+        .insert_adjacent_html("beforeend", &task_row(m, i, task))
+        .is_err()
+    {
+        return false;
+    }
     focus(&format!("mt-work-{i}"));
+    true
 }
 pub(super) fn edit(m: &Value) {
     let revising = m["phase"] == "review";
@@ -255,6 +264,8 @@ pub(super) fn edit(m: &Value) {
     );
     if revising {
         html += "<p>수정본을 게시하면 기존 확인이 초기화되고 참석자 전원이 다시 확인합니다.</p>";
+    } else if m["phase"] == "draft" && m["host"] == true && m["attending"] == true {
+        html += r#"<section class="mt-ai"><b>AI 회의록 초안</b><small>선택 사항</small><p>안건, 발언과 마감된 표결 결과를 외부 AI에 보냅니다. 개인별 투표 선택은 제외됩니다. 민감한 발언이 있으면 직접 작성하세요.</p><div id="mt-ai-body" aria-live="polite"></div></section>"#;
     }
     for (i, agenda) in rows(&m["agenda"]).iter().enumerate() {
         let n = &m["minutes"]["notes"][i];
@@ -279,6 +290,11 @@ pub(super) fn edit(m: &Value) {
     html += r#"</div><button id="mt-add-task">＋ 할 일 추가</button><p>확정 시 전체 구성원에게 회의록이 공개됩니다. 대화 원문과 첨부파일은 공유되지 않습니다.</p>"#;
     html += &submit_button("mt-post", "참석자에게 게시");
     modal("회의록 작성", html);
+    if exists("mt-ai-body")
+        && let Some(s) = scope()
+    {
+        draft::start(s);
+    }
 }
 pub(super) fn publish(s: Scope, m: &Value) {
     let mut notes = vec![];

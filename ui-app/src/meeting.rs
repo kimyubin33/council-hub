@@ -215,6 +215,41 @@ pub fn poll(p: &Value, m: &Value, actions: bool) -> String {
     html + "</section>"
 }
 
+pub fn suggestion(m: &Value, r: &Value) -> String {
+    let mut html = format!(
+        r#"<header><b>초안 미리보기</b><small>{} · {}</small></header>"#,
+        crate::assistant::name(raw(&r["provider"])),
+        esc(&r["model"])
+    );
+    for (i, n) in rows(&r["notes"]).iter().enumerate() {
+        html += &format!(
+            r#"<article><strong>{}. {}</strong><p>논의 · {}</p><p>결정 · {}</p></article>"#,
+            i + 1,
+            esc(&m["agenda"][i]),
+            esc(&n["discussion"]),
+            esc(&n["decision"])
+        );
+    }
+    html += r#"<button id="mt-ai-fill">빈칸에 반영</button>"#;
+    for (i, t) in rows(&r["tasks"]).iter().enumerate() {
+        let owner = rows(&m["members"])
+            .iter()
+            .find(|p| p["attended"] == true && p["id"] == t["owner"])
+            .map(|p| esc(&p["name"]))
+            .unwrap_or_else(|| "담당자 확인 필요".into());
+        let due = t["due"]
+            .as_str()
+            .map(plain)
+            .unwrap_or_else(|| "기한 확인 필요".into());
+        html += &format!(
+            r#"<article class="mt-ai-controls"><div><strong>{}</strong><p>{owner} · {due}</p></div><button id="mt-ai-task-{i}">할 일 추가</button></article>"#,
+            esc(&t["title"])
+        );
+    }
+    html += r#"<p id="mt-ai-note" role="status">직접 작성한 내용은 유지됩니다. 아래의 실제 표결 결과와 대조하세요.</p><button id="mt-ai-refresh">초안 닫기</button>"#;
+    html
+}
+
 pub fn minutes(m: &Value) -> String {
     let mut body = format!(
         "<h3>{}</h3><small>{} ~ {}</small>",
@@ -298,6 +333,14 @@ pub fn minutes(m: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn suggested_minutes_are_escaped_and_do_not_offer_publication() {
+        let m = json!({"agenda":["<script>"],"members":[{"attended":true,"id":"x","name":"민지"}]});
+        let r = json!({"notes":[{"discussion":"<img>","decision":"승인 확인"}],"tasks":[{"owner":"x","title":"담당 업무"}]});
+        let h = suggestion(&m, &r);
+        assert!(h.contains("&lt;img&gt;") && h.contains("민지") && h.contains("기한 확인 필요"));
+        assert!(!h.contains("<script>") && !h.contains("mt-post"));
+    }
     #[test]
     fn banner_checks_real_attendance() {
         let mut m = json!({"phase":"lobby","host":true,"title":"<제목>","joined":true,"members":vec![json!({"online":true,"consent":true});6]});

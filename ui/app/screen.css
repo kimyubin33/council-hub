@@ -1390,3 +1390,26 @@ button.hb-line,.hb-link {width:100%;border:none;box-shadow:none;background:none;
 .ai-original dl>div {display:flex;gap:16px;padding:13px;border-bottom:1px solid var(--line)}
 .ai-original .chosen {color:#aaf1d9;background:#82e8c212;border-radius:12px}
 
+/* 규정 근거와 회의록 초안 */
+.ai-citations,.mt-ai {background:#8cbfff0c;border:1px solid #bad6ff32;border-radius:14px;padding:14px;margin-top:14px;overflow-wrap:anywhere}
+.ai-citations details {padding:10px 0;border-bottom:1px solid var(--line)}
+.ai-citations small,.mt-ai small {display:block;line-height:1.55;color:var(--muted);font-size:12px}
+.ai-citations>small {margin-top:10px}
+.ai-citations summary small {display:inline}
+.ai-citations summary small::after {content:"";display:block;height:4px}
+.ai-citations details p {font-size:13px;margin:9px 0 0}
+.ai-original-rule {font-size:13px;line-height:1.66;margin-top:8px;overflow-wrap:anywhere;overflow-x:auto}
+.ai-original-rule :is(ul,ol) {margin:0;padding-left:20px}
+.ai-original-rule li+li {margin-top:6px}
+.ai-original-rule td,.ai-original-rule th {padding:6px;border:1px solid var(--line)}
+.mt-ai {padding:16px 18px}
+.mt-ai b,.mt-ai strong {color:var(--accent);font-size:14px}
+.mt-ai>b {margin-right:12px}
+.mt-ai>small {display:inline}
+.mt-dialog .mt-ai p {font-size:13px;line-height:1.6;white-space:pre-wrap;margin:7px 0 10px}
+.mt-ai article,.mt-ai header {margin:10px 0;padding-top:12px;border-top:1px solid var(--line)}
+.mt-ai-controls,.mt-ai header {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mt-ai-controls button,.mt-ai button {flex:none;font-size:13px;padding:8px 14px}
+.mt-dialog .mt-ai-controls select {margin:0;min-width:0;flex:1}
+#mt-ai-fill,#mt-ai-ask {background:#d2e6ff;color:#101926}
+

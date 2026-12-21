@@ -70,32 +70,7 @@ pub(super) async fn explain(
         768,
     )
     .map_err(|_| INVALID)?;
-    let (provider, rates) = cloud.get(&q.provider).ok_or(DISABLED)?;
-    let model = provider.model().clone();
-    reserve(
-        a,
-        call,
-        &model,
-        task,
-        rates.reserve(&request).ok_or(INVALID)?,
-    )
-    .await?;
-    let (tx, mut rx) = mpsc::channel(8);
-    let run = tokio::spawn(async move {
-        let usage = PgUsage::new(auth.pool);
-        ai::run_reserved(provider.as_ref(), &usage, call, request, tx).await
-    });
-    // Quarantine every fragment until the last token and billing confirmation.
-    let mut text = String::new();
-    while let Some(part) = rx.recv().await {
-        if text.len() + part.len() > 32 * 1024 {
-            return Err(UNVERIFIED);
-        }
-        text.push_str(&part);
-    }
-    run.await
-        .map_err(|_| INTERNAL)?
-        .map_err(|_| HttpError(ErrorCode::ServiceUnavailable))?;
+    let (model, text) = grounded::complete(a, auth, cloud, call, &q.provider, request).await?;
     facts.check(&text).ok_or(UNVERIFIED)?;
     Ok(Json(
         json!({"provider":q.provider,"model":model.name(),"sheet":facts,"text":text}),

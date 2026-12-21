@@ -107,6 +107,35 @@ async fn seats(db: &mut PgConnection, id: Uuid) -> AuthResult<Vec<Seat>> {
     .bind(id).fetch_all(db).await?)
 }
 
+// AI receives only a draft-stage meeting's agenda and aggregate outcomes.
+// Neither individual choices nor the secret ballot participation list is used.
+pub(super) async fn draft_source(
+    a: &mut Actor,
+    id: Uuid,
+    revision: i32,
+) -> AuthResult<(Vec<String>, Vec<(Uuid, String)>, Vec<Value>)> {
+    let room = a.require_room(true)?;
+    chat::lock(a, room).await?;
+    let m = get(&mut a.tx, room, id).await?;
+    if m.org_id != a.org() || m.term_id != a.term() || m.host != a.user() {
+        return Err(DENIED);
+    }
+    if m.phase != "draft" || m.revision != revision {
+        return Err(CONFLICT);
+    }
+    let people = seats(&mut a.tx, id)
+        .await?
+        .into_iter()
+        .filter(|p| p.attended)
+        .map(|p| (p.id, p.name))
+        .collect::<Vec<_>>();
+    if !people.iter().any(|p| p.0 == a.user()) {
+        return Err(DENIED);
+    }
+    let results = votes::summaries(&mut a.tx, id, people.len()).await?;
+    Ok((m.agenda, people, results))
+}
+
 async fn list(mut a: Actor) -> AuthResult {
     let room = a.require_room(false)?;
     sqlx::query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))")

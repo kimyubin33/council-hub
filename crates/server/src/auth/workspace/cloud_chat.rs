@@ -3,6 +3,9 @@
 use super::*;
 mod context;
 mod finance;
+mod grounded;
+mod interpret;
+mod minutes;
 mod precheck;
 use crate::cloud::{Cloud, Turn, prepare};
 use crate::storage::FileStore;
@@ -27,6 +30,14 @@ const DISABLED: HttpError = HttpError(ErrorCode::AiDisabled);
 
 pub(super) fn routes() -> Router<Option<Auth>> {
     Router::new()
+        .route(
+            "/api/v1/ai/interpret",
+            post(interpret::ask).layer(DefaultBodyLimit::max(8192)),
+        )
+        .route(
+            "/api/v1/rooms/{room_id}/ai/minutes",
+            post(minutes::draft).layer(DefaultBodyLimit::max(1024)),
+        )
         .route(
             "/api/v1/ai/figures",
             post(finance::figures).layer(DefaultBodyLimit::max(1024)),
@@ -214,6 +225,10 @@ async fn chat(
             Vec::new(),
         )
     };
+    // Dedicated tasks must use server-selected meeting and rule sources.
+    if matches!(input.task, Task::InterpretRules | Task::DraftMinutes) {
+        return Err(INVALID);
+    }
     respond(a, auth, cloud, call, input, sources).await
 }
 
