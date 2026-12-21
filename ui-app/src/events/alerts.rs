@@ -308,6 +308,10 @@ pub(super) fn poll_calendar() {
         a.cal_seq += 1;
         a.cal_seq
     });
+    #[cfg(feature = "mobile")]
+    if n % 10 == 1 {
+        sync_push(false);
+    }
     spawn_local(async move {
         let Ok(result) = calendar::request(t, json!({"action":"reminders"})).await else {
             return;
@@ -331,6 +335,50 @@ pub(super) fn poll_calendar() {
         }
         paint();
     })
+}
+#[cfg(feature = "mobile")]
+pub(super) fn sync_push(ask: bool) {
+    let Some(term) = ALERTS.with_borrow(|a| a.term) else {
+        if ask {
+            label(
+                "hb-push-status",
+                "현재 임기의 알림 수신 계정에서만 연결할 수 있습니다.",
+            )
+        }
+        return;
+    };
+    let generation = SESSION.get();
+    if ask {
+        label(
+            "hb-push-status",
+            "알림 권한과 서버 연결을 확인하고 있습니다.",
+        );
+        attr("hb-push", "disabled", "");
+    }
+    spawn_local(async move {
+        let result = api::call("device_push", json!({"termId":term,"ask":ask})).await;
+        if SESSION.get() != generation
+            || !ask
+            || document().get_element_by_id("hb-push-status").is_none()
+        {
+            return;
+        }
+        let _ = by("hb-push").remove_attribute("disabled");
+        label(
+            "hb-push-status",
+            match result.as_ref().ok().and_then(Value::as_str) {
+                Some("active") => "이 기기에 푸시 알림을 연결했습니다.",
+                Some("unconfigured") => {
+                    "이 설치 파일에는 Firebase 설정이 없습니다. 앱 안에서 알림을 확인하세요."
+                }
+                Some("denied") => "Android 설정에서 학생회 업무실의 알림 권한을 허용하세요.",
+                Some("server") => "학생회 서버에서 푸시 발송을 설정하지 않았습니다.",
+                _ => {
+                    "푸시를 연결하지 못했습니다. 인터넷과 Google Play 서비스를 확인하고 다시 시도하세요."
+                }
+            },
+        );
+    });
 }
 fn open_calendar(i: usize) {
     let Some((term, item)) = ALERTS.with_borrow(|a| Some((a.term?, a.reminders.get(i)?.clone())))

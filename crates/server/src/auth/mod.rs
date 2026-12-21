@@ -11,6 +11,7 @@ pub use development::{seed_dev, seed_settings_dev};
 pub use invites::bootstrap_dev;
 pub use workspace::approval::sweep_notifications;
 pub use workspace::meeting::sweep_minutes;
+pub use workspace::push;
 
 use crate::HttpError;
 use axum::{

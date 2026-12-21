@@ -17,6 +17,9 @@
 *.pfx
 *.keystore
 *.jks
+google-services.json
+*firebase-adminsdk*.json
+*service-account*.json
 /data/
 /backups/
 /docs/regulations/private/

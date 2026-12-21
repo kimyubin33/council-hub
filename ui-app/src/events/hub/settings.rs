@@ -44,7 +44,7 @@ fn flags(p: &Value) -> String {
         )
     };
     html + &format!(
-        r#"<small>방해 금지 중에는 알림을 모아 두고, 종료 후 결재 요청과 대행을 먼저 표시합니다. 모바일 푸시는 준비 중입니다.</small>
+        r#"<small>방해 금지 중에는 알림을 모아 두고, 종료 후 결재 요청과 대행을 먼저 표시합니다.</small>
     <div class="hb-times"><label><input type="checkbox" id="hb-quiet" {}> 방해 금지</label><input type="time" aria-label="시작" id="hb-begin" value="{}"> – <input type="time" aria-label="종료" id="hb-end" value="{}"> 한국 시간</div>
     <div class="hb-times"><label><input type="checkbox" id="hb-mascot" {}> 알림 캐릭터</label><label><input type="checkbox" id="hb-reduced" {}> 동작 줄이기</label><button id="nt-preview">알림 미리보기</button></div>
     <small id="nt-note" role="status"></small>{ai}"#,
@@ -95,6 +95,10 @@ fn render(v: &Value) {
         body += r#" <button id="hb-invites">구성원 초대 · 승인</button>"#;
     }
     body += "<h3>알림 및 기능</h3>";
+    #[cfg(feature = "mobile")]
+    {
+        body += r#"<button id="hb-push">이 기기에 푸시 알림 연결</button><p id="hb-push-status" role="status">휴대전화에는 새 알림이 있다는 안내만 표시합니다. 내용은 앱에서 확인하세요.</p>"#;
+    }
     body += &flags(&v["prefs"]);
     body += r#"<p id="hb-note" role="status"></p><button class="primary" id="hb-save">설정 저장</button></div>"#;
     popup("내 설정", body);
@@ -392,6 +396,8 @@ fn list(more: bool, export: bool) {
 }
 pub(super) fn handle(k: &str) {
     match k {
+        #[cfg(feature = "mobile")]
+        "push" => alerts::sync_push(true),
         "profile" | "personal" => profile(),
         "admin" => admin(),
         "save" => save(),

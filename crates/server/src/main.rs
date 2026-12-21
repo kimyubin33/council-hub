@@ -119,17 +119,37 @@ async fn main() -> Result<(), Box<dyn Error>> {
             }
         })
     });
-    let result = axum::serve(
-        listener,
-        server::router_with_ai(
-            pool.clone(),
-            config.key,
-            files,
-            server::cloud::Cloud::from_env(),
-        ),
-    )
-    .with_graceful_shutdown(shutdown_signal())
-    .await;
+    let mut app = server::router_with_ai(
+        pool.clone(),
+        config.key,
+        files,
+        server::cloud::Cloud::from_env(),
+    );
+    let push = if let Some(gateway) = server::push::Fcm::from_env()? {
+        let db = pool
+            .clone()
+            .ok_or("푸시 수신 기기를 저장할 DB가 필요합니다.")?;
+        app = app.layer(axum::Extension(server::push::Enabled));
+        Some(tokio::spawn(async move {
+            let mut timer = tokio::time::interval(Duration::from_secs(30));
+            timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                timer.tick().await;
+                if server::push::sweep(&db, &gateway).await.is_err() {
+                    tracing::error!("push_sweep_failed");
+                }
+            }
+        }))
+    } else {
+        None
+    };
+    let result = axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await;
+    if let Some(push) = push {
+        push.abort();
+        let _ = push.await;
+    }
     if let Some(cleaner) = cleaner {
         cleaner.abort();
         let _ = cleaner.await;

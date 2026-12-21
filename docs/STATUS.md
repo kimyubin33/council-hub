@@ -8,6 +8,12 @@ alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](up
 
 ## 6단계 모바일
 
+6-4에서 [Android 푸시와 기기 인증](android-push.md)을 구현했다. FCM HTTP v1 발송과 기기 등록, 임기·권한·수신 설정·방해 금지 검사, 재시도와 중복 발송 방지를 연결했다. Android는 승인 요청마다 운영체제 본인 확인을 거치며 확인 실패 시 전송하지 않는다. 체험 모드에서 [잠금 미설정](screenshots/android-unlock-required.png), [취소](screenshots/android-unlock-cancel.png), [기기 인증 성공](screenshots/android-unlock-verified.png)을 확인했다.
+
+모바일 화면 테스트 71개, 데스크톱 화면 테스트 64개와 데스크톱 앱 테스트 45개가 통과했다. 임시 PostgreSQL과 모의 발송기로 알림 통합 검사 4개를 통과했다. API 37 에뮬레이터에서 초기 화면의 입력 지연이 발생해 모바일 배경 필터를 줄였다. 변경 후 앱을 완전히 종료하고 두 번 다시 실행해 새 응답 지연 없이 체험 홈 진입을 확인했고 PIN 인증도 다시 통과했다.
+
+**6단계 실기기 통과 검사는 남아 있다.** 로컬 ARM64 디버그 APK는 실제 서버와 Firebase 설정이 없는 체험용이다. 실제 FCM 수신과 지문·얼굴 등 생체 인증, 로그인부터 영수증 등록까지의 연결 검사는 [실기기 절차](android-push.md#실제-기기-통과-검사)에 따라 진행한다. 정식 배포와 버전 태그는 보류했다.
+
 6-3에서 [Android 영수증 촬영과 등록](../apps/mobile/README.md#영수증-촬영과-등록)을 추가했다. 휴대전화에서 테두리와 글씨를 검사하고 [자동으로 자른 화면](screenshots/android-crop.png)과 [촬영 원본](screenshots/android-original.png)을 보여 준다. 본인이 올려 승인된 지출을 선택하고 사용일·상호·금액을 직접 대조하면 원본을 등록하고 서버가 발급한 증빙 번호를 표시한다.
 
 Android API 37 에뮬레이터에 ARM64 디버그 APK를 설치했다. 카메라 권한 요청, 안내선, 가상 카메라 촬영과 [재촬영 안내](screenshots/android-retake.png)를 확인했다. 예시 영수증으로 [지출 선택](screenshots/android-expense.png), [입력값 대조](screenshots/android-check.png), [모의 증빙 번호](screenshots/android-evidence.png)까지 시험했다. 브라우저에서 모의 서버로 등록 권한과 정산 상태 재확인, 전송 전후의 사진 바이트 일치, 재시도 시 요청 번호 재사용을 검사했다. 모바일 화면 테스트 71개와 데스크톱 화면 테스트 64개, 임시 PostgreSQL에서 지출·증빙·장부 관련 서버 통합 테스트 29개를 통과했다. 실제 휴대전화로 실물 영수증을 촬영해 시험 서버에 등록하는 검증은 남아 있다.
@@ -18,7 +24,7 @@ Android API 37 에뮬레이터에 ARM64 디버그 APK를 설치했다. 카메라
 
 6-1에서 [Android 개발판 빌드](../apps/mobile/README.md)를 구성했다. ARM64 디버그 APK의 서명과 앱 식별자를 검증하고, 의존성 목록과 화면 파일, APK 안의 네이티브 라이브러리에서 자체 AI가 제외됐는지 검사했다. Android API 37 에뮬레이터에 설치해 [한국어 로그인 화면](screenshots/android-login.png)과 도움말을 확인했다. 모바일 화면 테스트 62개, 데스크톱 화면 테스트 63개, Windows 데스크톱 일반 테스트 45개가 통과했다.
 
-이번 APK는 서버 설정 없이 만들었으므로 가상 계정으로만 체험할 수 있다. 실제 기기와 시험 서버를 이용한 로그인 검증은 남아 있다. 생체 인증을 연결하기 전까지 결재 승인은 데스크톱에서 진행한다.
+6-1 APK는 서버 설정 없이 만들었으므로 가상 계정으로만 체험할 수 있다. 실제 기기와 시험 서버를 이용한 로그인 검증은 남아 있다.
 
 ## 5단계 AI
 
@@ -294,6 +300,6 @@ Windows에서 전체 화면이 활성화되면 미리보기가 보류되는 것�
 - [x] 로컬 비밀값 검사 통과.
 - [ ] GitHub push 후 세 OS의 fmt·clippy·test 검사 통과.
 
-Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 구현 항목은 6-4 푸시 알림(FCM)과 승인 시 생체 인증이다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
+Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 작업은 Firebase와 시험 서버를 연결한 실제 Android 기기에서 6단계 통과 조건을 확인하는 것이다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
 
 이 PC의 PATH에서 Git 경로 앞에 닫히지 않은 따옴표가 있어 Rust 검사 프로세스가 Git을 찾지 못했다. 현재 프로세스에서 Git 경로를 맨 앞에 두면 직접 실행이 가능하다. 시스템 설정은 유지하고 [Windows 검사 스크립트](../scripts/check.ps1)로 프로젝트 파일 목록을 전달해 전체 검사를 실행했다.

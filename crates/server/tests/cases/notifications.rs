@@ -1,5 +1,7 @@
 use super::*;
 use futures_util::StreamExt;
+use server::push::{self, Delivery, Gateway};
+use std::sync::Mutex;
 use tokio::time::{Duration, timeout};
 use tokio_tungstenite::{
     connect_async,
@@ -11,6 +13,124 @@ impl Fixture {
         self.get(token, &self.collection("notifications"), 200)
             .await
     }
+}
+
+struct Phone {
+    attempts: Mutex<Vec<Uuid>>,
+    status: u16,
+}
+#[async_trait::async_trait]
+impl Gateway for Phone {
+    async fn send(&self, token: &str, binding: Uuid) -> Delivery {
+        assert!(token.starts_with("virtual-device-"));
+        self.attempts.lock().unwrap().push(binding);
+        match self.status {
+            200 => Delivery::Sent,
+            404 => Delivery::Unregistered,
+            _ => Delivery::Retry,
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn push_is_session_bound_private_and_retries_only_unread_work() -> Result {
+    let mut f = Fixture::council().await?;
+    let chair = f.sign_in(CHAIR).await;
+    let author = f.sign_in(PLANNING).await;
+    let path = f.collection("push-device");
+    let token = json!({"token":"virtual-device-01-alpha"});
+    assert_eq!(
+        f.request("PUT", &path, &chair, token.clone(), 200).await,
+        json!({"enabled":false})
+    );
+    f.app = f.app.clone().layer(axum::Extension(push::Enabled));
+    f.request("PUT", &path, "", token.clone(), 401).await;
+    f.request("PUT", &path, &chair, json!({"token":"bad"}), 400)
+        .await;
+    f.request(
+        "PUT",
+        &path,
+        &chair,
+        json!({"token":"virtual-device-01-alpha","user_id":Uuid::now_v7()}),
+        400,
+    )
+    .await;
+    let first = f.request("PUT", &path, &chair, token.clone(), 200).await;
+    assert!(first.get("token").is_none() && first["enabled"] == true);
+    assert_eq!(
+        first,
+        f.request("PUT", &path, &chair, token.clone(), 200).await
+    );
+    let binding: Uuid = serde_json::from_value(first["binding"].clone())?;
+    let mut phone = Phone {
+        attempts: Mutex::new(vec![]),
+        status: 200,
+    };
+    push::sweep(&f.pool, &phone).await.unwrap();
+    phone.attempts.lock().unwrap().clear();
+    f.submit_plan(&author).await;
+    let before: String = sqlx::query_scalar(
+        "SELECT s.last_used_at::text FROM sessions s JOIN push_devices d ON s.id=d.session_id",
+    )
+    .fetch_one(&f.pool)
+    .await?;
+    phone.status = 503;
+    push::sweep(&f.pool, &phone).await.unwrap();
+    push::sweep(&f.pool, &phone).await.unwrap();
+    assert_eq!(*phone.attempts.lock().unwrap(), vec![binding]);
+    sqlx::query("UPDATE push_devices SET next_attempt=now()")
+        .execute(&f.pool)
+        .await?;
+    phone.status = 200;
+    let (a, b) = tokio::join!(push::sweep(&f.pool, &phone), push::sweep(&f.pool, &phone));
+    a.unwrap();
+    b.unwrap();
+    push::sweep(&f.pool, &phone).await.unwrap();
+    assert_eq!(*phone.attempts.lock().unwrap(), vec![binding, binding]);
+    let after: String = sqlx::query_scalar(
+        "SELECT s.last_used_at::text FROM sessions s JOIN push_devices d ON s.id=d.session_id",
+    )
+    .fetch_one(&f.pool)
+    .await?;
+    assert_eq!(before, after);
+    let id = f.inbox(&chair).await["notifications"][0]["id"].clone();
+    let read = format!("notifications/{}/read?term_id={}", text(&id), f.term());
+    f.request("PATCH", &read, &chair, json!({}), 200).await;
+    sqlx::query("UPDATE push_devices SET delivered='{}'")
+        .execute(&f.pool)
+        .await?;
+    push::sweep(&f.pool, &phone).await.unwrap();
+    assert_eq!(phone.attempts.lock().unwrap().len(), 2);
+    let rotated = f
+        .request(
+            "PUT",
+            &path,
+            &chair,
+            json!({"token":"virtual-device-02-beta"}),
+            200,
+        )
+        .await;
+    assert_ne!(rotated["binding"], first["binding"]);
+    f.submit_plan(&author).await;
+    phone.status = 404;
+    push::sweep(&f.pool, &phone).await.unwrap();
+    assert_eq!(phone.attempts.lock().unwrap().len(), 3);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM push_devices")
+            .fetch_one(&f.pool)
+            .await?,
+        0
+    );
+    f.request("PUT", &path, &chair, token, 200).await;
+    sqlx::query(
+        "UPDATE sessions SET revoked_at=now() WHERE id IN (SELECT session_id FROM push_devices)",
+    )
+    .execute(&f.pool)
+    .await?;
+    push::sweep(&f.pool, &phone).await.unwrap();
+    assert_eq!(phone.attempts.lock().unwrap().len(), 3);
+    f.finish().await
 }
 
 #[tokio::test]

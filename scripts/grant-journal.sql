@@ -73,6 +73,7 @@ REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER ON council_schedules,weekly_notes,opini
 REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER ON work_changes, work_exams FROM :"runtime_role";
 GRANT EXECUTE ON FUNCTION work_stages(uuid,uuid) TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE (settings) ON user_preferences TO :"runtime_role";
+GRANT SELECT, INSERT, DELETE, UPDATE (term_id,token,binding,delivered,next_attempt) ON push_devices TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON pending_totp TO :"runtime_role";
 REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER, INSERT ON ai_usage FROM :"runtime_role";
 GRANT SELECT, INSERT (id,org_id,term_id,created_by,task,provider,model,created_at,reserved_won),

@@ -130,7 +130,8 @@ fn server_targets_drive_tabs_and_decision_controls() {
     #[cfg(feature = "mobile")]
     {
         assert!(html.contains(r#"id="review-reject""#));
-        assert!(html.contains(r#"id="review-approve" class="primary" disabled"#));
+        assert!(html.contains("기기 잠금"));
+        assert!(!html.contains(r#"id="review-approve" class="primary" disabled"#));
         assert!(!html.contains(r#"id="review-panel""#));
     }
     file = proposal(me);

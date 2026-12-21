@@ -1,5 +1,10 @@
 /* Loaded only by cargo xtask ui --mobile. System bars and IME are inset by the host. */
 :root {--tabs:72px;--gutter:clamp(14px,4vw,24px);-webkit-tap-highlight-color:transparent}
+/* Avoid full-screen noise and repeated blur passes on the WebView render thread. */
+#shell::after,#entrance::after {content:none}
+#login,.glass,#modal::backdrop {-webkit-backdrop-filter:none;backdrop-filter:none}
+#login {background:linear-gradient(140deg,#263348f7,#151e2af7);box-shadow:var(--rim)}
+#modal::backdrop {background:#060a12c7}
 #shell.mobile:not(.signed-out) {
   grid-template-columns:minmax(0,1fr);grid-template-rows:56px auto minmax(0,1fr) var(--tabs);
   background:radial-gradient(ellipse at 95% 0,#35475954,transparent 64%),linear-gradient(160deg,#1c222b,#171817 95%);

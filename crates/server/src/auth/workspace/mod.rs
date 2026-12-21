@@ -8,6 +8,7 @@ mod council;
 mod files;
 mod hub;
 pub(crate) mod meeting;
+pub mod push;
 mod records;
 mod rooms;
 mod rules;
@@ -78,6 +79,10 @@ pub(super) fn routes() -> Router<Option<Auth>> {
             axum::routing::put(chat::like),
         )
         .merge(files::routes())
+        .route(
+            "/api/v1/push-device",
+            write(MethodFilter::PUT, push::register),
+        )
         .route("/api/v1/records", read(records::list))
         .route("/api/v1/records/{record_id}", read(records::detail))
         .route("/api/v1/search", read(records::search))
@@ -310,18 +315,18 @@ impl FromRequestParts<Option<Auth>> for Actor {
         let Path(target) = Path::<Target>::from_request_parts(parts, state)
             .await
             .map_err(|_| INVALID)?;
-        Self::authorize(auth, session, filters, target).await
+        Self::authorize(&auth.pool, session, filters, target).await
     }
 }
 
 impl Actor {
     async fn authorize(
-        auth: &Auth,
+        pool: &sqlx::PgPool,
         session: Session,
         filters: Filters,
         mut target: Target,
     ) -> AuthResult<Self> {
-        let mut tx = auth.pool.begin().await?;
+        let mut tx = pool.begin().await?;
         let term = target
             .resolve(&mut tx, session.org_id, filters.term_id)
             .await?;

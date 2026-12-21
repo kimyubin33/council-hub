@@ -25,6 +25,8 @@ struct Server {
 
 #[derive(Default)]
 struct Credentials {
+    #[cfg(target_os = "android")]
+    push_token: Option<String>,
     cache: Option<std::sync::Arc<offline::Channel>>,
     stream: notifications::Stream,
     challenge: Option<String>,
@@ -166,12 +168,18 @@ async fn decode<T: serde::de::DeserializeOwned>(
 
 #[tauri::command]
 pub async fn reload_workspace(
+    _app: tauri::AppHandle,
     login: tauri::State<'_, Login>,
     term_id: TermId,
 ) -> Result<Workspace, &'static str> {
     let server = login.server.as_ref().ok_or(EXPIRED)?;
     let mut state = login.session.lock().await;
     let prior = state.cache.take();
+    #[cfg(target_os = "android")]
+    if state.term != Some(term_id) {
+        state.push_token = None;
+        crate::device::clear(&_app).await;
+    }
     state.term = None;
     state.stream = notifications::Stream::default();
     let result = server
@@ -394,7 +402,6 @@ impl DocumentCall {
                     | Reverse
                     | Propose
                     | ProposeBudget
-                    | Approve
             )
         {
             return Err("이 작업은 데스크톱에서 진행하세요.");
@@ -540,6 +547,7 @@ impl DocumentCall {
 
 #[tauri::command]
 pub async fn documents(
+    _app: tauri::AppHandle,
     login: tauri::State<'_, Login>,
     term_id: TermId,
     request: DocumentCall,
@@ -549,6 +557,13 @@ pub async fn documents(
     let state = login.session.lock().await;
     if state.term != Some(term_id) {
         return Err(REVOKED);
+    }
+    let builder = request.request(server, term_id, state.token.as_deref().ok_or(EXPIRED)?)?;
+    #[cfg(target_os = "android")]
+    if matches!(request.action, Operation::Approve) {
+        // Keep this exact request and authenticated session locked until the OS
+        // answers. Retries go through the same challenge, including IPC calls.
+        crate::device::approve(&_app).await?;
     }
     let allowed = matches!(
         request.action,
@@ -567,10 +582,7 @@ pub async fn documents(
     );
     let response = state
         .channel()?
-        .request(
-            request.request(server, term_id, state.token.as_deref().ok_or(EXPIRED)?)?,
-            allowed,
-        )
+        .request(builder, allowed)
         .await
         .map_err(|e| {
             if e == NETWORK && matches!(request.action, Operation::Create | Operation::Edit) {
@@ -709,7 +721,11 @@ pub enum Input {
 }
 
 #[tauri::command]
-pub async fn sign_in(login: tauri::State<'_, Login>, input: Input) -> Result<Value, &'static str> {
+pub async fn sign_in(
+    _app: tauri::AppHandle,
+    login: tauri::State<'_, Login>,
+    input: Input,
+) -> Result<Value, &'static str> {
     let server = login
         .server
         .as_ref()
@@ -721,9 +737,16 @@ pub async fn sign_in(login: tauri::State<'_, Login>, input: Input) -> Result<Val
     }
     let request = match input {
         Input::Password { email, password } => {
+            #[cfg(target_os = "android")]
+            crate::device::clear(&_app).await;
             state.challenge = None;
+            let name = if cfg!(target_os = "android") {
+                "학생회 Android"
+            } else {
+                "학생회 데스크톱"
+            };
             server.http.post(format!("{}/auth/login",server.root)).json(&json!({
-                "org_id":server.org, "device_name":"학생회 데스크톱", "email":email.trim(), "password":password
+                "org_id":server.org, "device_name":name, "email":email.trim(), "password":password
             }))
         }
         Input::Code { code } => {
@@ -763,8 +786,13 @@ pub async fn sign_in(login: tauri::State<'_, Login>, input: Input) -> Result<Val
 }
 
 #[tauri::command]
-pub async fn sign_out(login: tauri::State<'_, Login>) -> Result<(), &'static str> {
+pub async fn sign_out(
+    _app: tauri::AppHandle,
+    login: tauri::State<'_, Login>,
+) -> Result<(), &'static str> {
     let mut state = login.session.lock().await;
+    #[cfg(target_os = "android")]
+    crate::device::clear(&_app).await;
     // An unreachable server must never keep this device unlocked.
     let token = state.token.take();
     *state = Credentials::default();
@@ -773,6 +801,59 @@ pub async fn sign_out(login: tauri::State<'_, Login>) -> Result<(), &'static str
         server.revoke(&token).await.map_err(|_| "LOCAL_LOGOUT")?;
     }
     Ok(())
+}
+
+#[cfg(target_os = "android")]
+pub async fn device_push(
+    app: tauri::AppHandle,
+    login: tauri::State<'_, Login>,
+    term_id: TermId,
+    ask: bool,
+) -> Result<String, &'static str> {
+    {
+        let server = login.server.as_ref().ok_or(EXPIRED)?;
+        let user = {
+            let state = login.session.lock().await;
+            if state.term != Some(term_id) {
+                return Err(REVOKED);
+            }
+            state.user.ok_or(EXPIRED)?
+        };
+        let result = crate::device::invoke(&app, "registration", json!({"ask":ask})).await?;
+        let mut state = login.session.lock().await;
+        if state.term != Some(term_id) || state.user != Some(user) {
+            return Err(REVOKED);
+        }
+        let Some(token) = result["token"].as_str() else {
+            if result["status"] == "denied" {
+                state.push_token = None;
+                crate::device::clear(&app).await;
+            }
+            return Ok(result["status"].as_str().unwrap_or("unavailable").into());
+        };
+        if !ask && state.push_token.as_deref() == Some(token) {
+            return Ok("active".into());
+        }
+        let data: Value = fetch(
+            server
+                .http
+                .put(format!("{}/push-device", server.root))
+                .query(&[("term_id", term_id)])
+                .bearer_auth(state.token.as_deref().ok_or(EXPIRED)?)
+                .json(&json!({"token":token})),
+        )
+        .await?;
+        if data["enabled"] != true {
+            return Ok("server".into());
+        }
+        let binding = data["binding"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or(BAD_DATA)?;
+        crate::device::invoke(&app, "bind", json!({"binding":binding})).await?;
+        state.push_token = Some(token.into());
+        Ok("active".into())
+    }
 }
 
 #[cfg(test)]

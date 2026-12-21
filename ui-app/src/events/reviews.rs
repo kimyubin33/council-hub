@@ -370,6 +370,13 @@ fn dispatch(job: Value) {
                             "이 기기에 저장되지 않은 서류입니다. 연결 후 다시 열어 주세요.".into();
                     } else if e == "OFFLINE_ONLY" {
                         d.error = "서버에 연결한 뒤 사용할 수 있습니다.".into();
+                    } else if e == "DEVICE_CANCELLED" || e == "DEVICE_UNAVAILABLE" {
+                        d.retry = None;
+                        d.error = if e == "DEVICE_CANCELLED" {
+                            "본인 확인이 취소되어 승인 요청을 보내지 않았습니다."
+                        } else {
+                            "기기에서 본인을 확인할 수 없습니다. 화면 잠금을 설정하고 다시 시도하세요."
+                        }.into();
                     } else if e == "BUDGET_EXCEEDED" {
                         d.error="다른 결의나 예산 변경으로 잔액이 부족해 승인하지 못했습니다. 새로고침 후 예산을 확인하세요.".into();
                     } else if e == "INVALID_DOCUMENT" {
@@ -715,13 +722,6 @@ fn commit(op: &str) {
 pub fn handle(id: &str) -> bool {
     if !active() {
         return false;
-    }
-    if cfg!(feature = "mobile") && matches!(id, "review-approve" | "review-confirm-approve") {
-        notice(
-            "warning",
-            "기기 인증을 연결하기 전까지 승인은 데스크톱에서 진행하세요.",
-        );
-        return true;
     }
     if matches!(id, "minimize" | "maximize" | "dismiss" | "warning") {
         return false;

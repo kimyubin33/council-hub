@@ -42,7 +42,7 @@ pub(super) async fn feed(auth: Auth, Query(feed): Query<Feed>) -> AuthResult<Res
     .await?
     .ok_or(UNAUTHORIZED)?;
     let mut a = Actor::authorize(
-        &auth,
+        &auth.pool,
         Session {
             org_id,
             user_id,

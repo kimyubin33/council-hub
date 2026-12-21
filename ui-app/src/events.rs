@@ -731,6 +731,28 @@ fn phone_action(id: &str) -> bool {
         "m-back" if page == 2 && !picker => open_page(2, None, None, files),
         "m-back" => navigate(crate::mobile::MORE, None),
         "m-bell" => action("bell"),
+        "m-unlock" if demo => {
+            popup("기기 인증 연습",r#"<p id="m-auth-result" role="status">기기에서 본인을 확인하고 있습니다.</p><p>실제 결재 요청은 보내지 않습니다.</p>"#.into());
+            spawn_local(async {
+                let data = api::call("practice_unlock", json!({}))
+                    .await
+                    .unwrap_or_default();
+                if dialog().open() && document().get_element_by_id("m-auth-result").is_some() {
+                    label(
+                        "m-auth-result",
+                        match data["status"].as_str() {
+                            Some("verified") => {
+                                "본인 확인을 마쳤습니다. 실제 승인 시에는 다시 인증합니다."
+                            }
+                            Some("cancelled") => "본인 확인을 취소했습니다.",
+                            _ => {
+                                "기기에서 본인을 확인할 수 없습니다. 화면 잠금을 설정한 뒤 다시 시도하세요."
+                            }
+                        },
+                    );
+                }
+            });
+        }
         "m-tasks" if demo => popup("할 일", crate::mobile::sample_tasks()),
         "m-tasks" => action("hb-tasks"),
         _ if demo && page == 0 && id.starts_with("m-event-") => {

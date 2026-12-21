@@ -58,6 +58,13 @@ pub fn build(dev: bool, mobile: bool) -> Result<(), Box<dyn Error>> {
     if mobile {
         use std::io::Write;
         fs::copy(root.join("ui/app/camera.js"), output.join("camera.js"))?;
+        // Retain the mountain shapes without the costly per-pixel displacement
+        // and haze filters during Android's first frame.
+        let landscape = output.join("landscape.svg");
+        let background = fs::read_to_string(&landscape)?
+            .replace(" filter=\"url(#ink)\"", "")
+            .replace(" filter=\"url(#haze)\"", "");
+        fs::write(landscape, background)?;
         let mut sheet = fs::OpenOptions::new()
             .append(true)
             .open(output.join("screen.css"))?;

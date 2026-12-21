@@ -574,14 +574,13 @@ impl File {
                     out += &format!(r#"<p class="tag gold">{label}</p>"#);
                 }
             }
-            let disabled =
-                if cfg!(feature = "mobile") || self.expense.as_ref().is_some_and(Impact::over) {
-                    "disabled"
-                } else {
-                    ""
-                };
+            let disabled = if self.expense.as_ref().is_some_and(Impact::over) {
+                "disabled"
+            } else {
+                ""
+            };
             let note = if cfg!(feature = "mobile") {
-                "<small>기기 인증을 연결하기 전까지 승인은 데스크톱에서 진행하세요.</small>"
+                "<small>승인할 때 생체 인증 또는 기기 잠금을 확인합니다.</small>"
             } else {
                 ""
             };

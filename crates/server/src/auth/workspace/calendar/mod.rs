@@ -341,7 +341,7 @@ async fn change(mut a: Actor, req: Request) -> AuthResult {
     a.tx.commit().await?;
     Ok(Json(saved))
 }
-async fn due(a: &mut Actor, now: i64) -> AuthResult<Vec<Value>> {
+pub(super) async fn due(a: &mut Actor, now: i64) -> AuthResult<Vec<Value>> {
     let mut out = vec![];
     let reads:Vec<(Uuid,i32,i64)>=sqlx::query_as("SELECT r.event_id,r.revision,r.occurrence FROM event_reads r JOIN events e ON e.id=r.event_id WHERE r.user_id=$1 AND e.term_id=$2 AND r.occurrence>=$3")
  .bind(a.user()).bind(a.term()).bind(now-DAY).fetch_all(&mut *a.tx).await?;

@@ -79,6 +79,58 @@ if (!$xml.Contains('android.permission.CAMERA')) {
     [IO.File]::WriteAllText($manifest, $xml, [Text.UTF8Encoding]::new($false))
 }
 Copy-Item -LiteralPath "$PSScriptRoot\MainActivity.kt" -Destination "$project\app\src\main\java\org\council\workroom\MainActivity.kt"
+# The Android app uses only public client identifiers. No service-account key is copied.
+$source = Join-Path $project 'app\src\main\java\org\council\workroom'
+Copy-Item -LiteralPath "$PSScriptRoot\DevicePlugin.kt" -Destination $source
+$gradle = Join-Path $project 'app\build.gradle.kts'
+$build = [IO.File]::ReadAllText($gradle)
+if (!$build.Contains('androidx.biometric:biometric:')) {
+    $deps = @'
+dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.google.firebase:firebase-messaging:25.1.3")
+'@
+    $build = $build.Replace('dependencies {', $deps)
+    [IO.File]::WriteAllText($gradle, $build, [Text.UTF8Encoding]::new($false))
+}
+$xml = [IO.File]::ReadAllText($manifest)
+if (!$xml.Contains('.CouncilMessaging')) {
+    $permissions = @'
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+'@
+    $service = @'
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <service android:name=".CouncilMessaging" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+'@
+    $xml = $xml.Replace('<application', $permissions.TrimStart() + [Environment]::NewLine + '    <application')
+    $xml = $xml.Replace('</application>', $service.TrimStart() + [Environment]::NewLine + '    </application>')
+    [IO.File]::WriteAllText($manifest, $xml, [Text.UTF8Encoding]::new($false))
+}
+# Rewrite even for a demo build so a previous Firebase project cannot leak into it.
+$values = '<resources/>'
+if ($env:COUNCIL_ANDROID_FIREBASE_JSON) {
+    if (!$env:COUNCIL_ANDROID_SERVER_URL) { throw 'Set the Android server and organization before Firebase.' }
+    $cfg = Get-Content -LiteralPath $env:COUNCIL_ANDROID_FIREBASE_JSON -Raw -Encoding UTF8 | ConvertFrom-Json
+    $apps = @($cfg.client | Where-Object { $_.client_info.android_client_info.package_name -ceq 'org.council.workroom' })
+    if ($apps.Count -ne 1) { throw 'Expected exactly one org.council.workroom Firebase client.' }
+    $fields = [ordered]@{
+        google_app_id = $apps[0].client_info.mobilesdk_app_id
+        google_api_key = @($apps[0].api_key)[0].current_key
+        gcm_defaultSenderId = $cfg.project_info.project_number
+        project_id = $cfg.project_info.project_id
+    }
+    $values = '<resources>'
+    foreach ($pair in $fields.GetEnumerator()) {
+        if ($pair.Value -cnotmatch '^[a-zA-Z0-9:_-]{1,200}$') { throw 'Missing or invalid Firebase client field.' }
+        $values += '<string translatable="false" name="' + $pair.Key + '">' + $pair.Value + '</string>'
+    }
+    $values += '</resources>'
+}
+[IO.File]::WriteAllText("$project\app\src\main\res\values\council_firebase.xml", $values, [Text.UTF8Encoding]::new($false))
 $icons = "$root\target\mobile-icons"
 node $cli icon ../desktop/src-tauri/icons/icon.png --output $icons
 Confirm-CommandResult 'Launcher icons'
@@ -106,6 +158,8 @@ try {
 if (!($info -match "^package: name='org.council.workroom'") -or
     !($info -match "^launchable-activity: name='org.council.workroom.MainActivity'") -or
     !($info -match "^uses-permission: name='android.permission.CAMERA'") -or
+    !($info -match "^uses-permission: name='android.permission.USE_BIOMETRIC'") -or
+    !($info -match "^uses-permission: name='android.permission.POST_NOTIFICATIONS'") -or
     ($info -match "^uses-permission: name='android.permission.RECORD_AUDIO'")) {
     throw 'Unexpected APK manifest'
 }

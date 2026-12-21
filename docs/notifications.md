@@ -27,7 +27,7 @@
 - [결재 처리](../crates/server/src/auth/workspace/approval/notifications.rs)는 결정과 알림을 한 트랜잭션에 저장한다. 회차·수신자·종류의 조합이 고유하며, [갱신 쿼리](../crates/server/src/auth/workspace/approval/reconcile.sql)는 자격이 끝난 요청을 종료한다.
 - [WebSocket](../crates/server/src/auth/workspace/approval/socket.rs)은 연결마다 300밀리초 간격으로 세션·소속, 해당 수신자의 결재 알림과 접근 가능한 방의 대화 변경을 확인한다. 새 대화와 읽음 갱신은 `chat.updated`로 알린다. 대기하는 동안 DB 연결을 계속 점유하지 않는다. 연결 유지 신호는 세션 사용 시각을 연장하지 않는다.
 - [앱](../apps/desktop/src-tauri/src/session/notifications.rs)은 HTTPS 서버에 WSS로 연결한다. HTTP와 WS는 로컬 시험 주소에서만 쓴다. 프록시를 사용할 때는 `/ws`의 WebSocket 업그레이드를 허용한다. 인증 토큰은 네이티브 코드에서 요청 헤더로만 전달한다.
-- 연결이 끊기면 앱에서 최대 30초 간격까지 대기 시간을 늘리며 재시도한다. 목록을 다시 조회해 빠진 알림을 복구한다. 로그아웃하거나 임기를 바꾸면 이전 구독과 화면의 목록을 지운다. [알림 캐릭터 창](notifier.md)이 중요한 알림을 모아서 표시한다. 모바일 푸시는 후속 단계다.
+- 연결이 끊기면 앱에서 최대 30초 간격까지 대기 시간을 늘리며 재시도한다. 목록을 다시 조회해 빠진 알림을 복구한다. 로그아웃하거나 임기를 바꾸면 이전 구독과 화면의 목록을 지운다. [알림 캐릭터 창](notifier.md)이 중요한 알림을 모아서 표시한다. [Android 푸시](android-push.md)는 기기 연결 후 아직 읽지 않은 알림을 묶어 보낸다.
 
 ## API
 

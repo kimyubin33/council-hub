@@ -91,6 +91,7 @@ impl View {
             (2, "m-files", "folder", "파일", "방별 파일"),
             (3, "m-tasks", "check", "할 일", ""),
             (1, "m-camera", "paper", "영수증 촬영", "증빙 등록"),
+            (1, "m-unlock", "key", "기기 인증 연습", "체험 전용"),
             (4, "jump-4", "finance", "예산 현황", "읽기 전용"),
             (7, "jump-7", "records", "공식 기록", "모든 방"),
             (6, "jump-6", "rules", "규율", ""),
@@ -101,7 +102,9 @@ impl View {
             if !self.account.allows(permission) {
                 continue;
             }
-            if id == "m-camera" && !self.can_capture() {
+            if (id == "m-unlock" && !self.account.demo())
+                || (id == "m-camera" && !self.can_capture())
+            {
                 continue;
             }
             let arrow = icon("chevron");

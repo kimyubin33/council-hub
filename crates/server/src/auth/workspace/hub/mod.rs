@@ -74,7 +74,7 @@ async fn home(mut a: Actor) -> AuthResult {
     Ok(Json(v))
 }
 
-async fn notices(a: &mut Actor) -> AuthResult<Vec<Value>> {
+pub(super) async fn notices(a: &mut Actor) -> AuthResult<Vec<Value>> {
     Ok(sqlx::query_scalar(include_str!("notices.sql"))
         .bind(a.org())
         .bind(a.term())
