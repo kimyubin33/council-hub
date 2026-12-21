@@ -1,10 +1,14 @@
 use super::*;
-use crate::receipts::{Queue, Settlement, UPLOAD, comparison, delta, suggestions};
+use crate::receipts::{Queue, Settlement, comparison, delta, suggestions, upload_form};
+#[cfg(feature = "mobile")]
+mod camera;
 use core_types::{ExpenseId, Money, ReceiptId};
 use web_sys::{DragEvent, File, HtmlAnchorElement, HtmlSelectElement};
 
 #[derive(Default)]
 struct Panel {
+    #[cfg(feature = "mobile")]
+    camera: Option<camera::State>,
     queue: Option<Queue>,
     settlement: Option<Settlement>,
     tab: usize,
@@ -19,6 +23,8 @@ thread_local! {
     static SEQ:Cell<u64>=const{Cell::new(0)};
 }
 pub(super) fn reset() {
+    #[cfg(feature = "mobile")]
+    camera::clear();
     SEQ.set(SEQ.get().wrapping_add(1));
     PANEL.set(Panel::default());
 }
@@ -196,7 +202,12 @@ fn write(route: Value, body: Value, message: &'static str) {
     busy(true);
     error("처리 중입니다.");
     spawn_local(async move {
-        if call(term, seq, request).await.is_none() {
+        let Some(_result) = call(term, seq, request).await else {
+            return;
+        };
+        #[cfg(feature = "mobile")]
+        if camera::active() {
+            camera::success(&_result);
             return;
         }
         let x = PANEL.with_borrow_mut(|p| {
@@ -384,15 +395,8 @@ fn choose(file: File) {
     })
 }
 fn upload() {
-    let Some(id) = expense() else { return };
-    let Some(file) = PANEL.with_borrow(|p| {
-        p.file
-            .as_ref()
-            .map(|(name, data)| json!({"name":name,"data":data}))
-    }) else {
-        return error("영수증 파일을 선택하세요.");
-    };
-    let electronic = select("rc-kind") == "electronic";
+    let electronic =
+        document().get_element_by_id("rc-kind").is_some() && select("rc-kind") == "electronic";
     let corners = input("rc-corners").checked();
     let sharp = input("rc-sharp").checked();
     if !electronic && !(corners && sharp) {
@@ -403,7 +407,7 @@ fn upload() {
         .any(|f| by(f).class_list().contains("rc-auto"))
         || !input("rc-verified").checked()
     {
-        return error("인식한 값과 원본을 대조한 뒤 각 항목을 확인하세요.");
+        return error("날짜, 상호와 금액을 원본과 대조하고 확인란을 선택하세요.");
     }
     if core_accounting::expense::planned_date(&field("rc-date")).is_none()
         || field("rc-vendor").is_empty()
@@ -411,10 +415,24 @@ fn upload() {
     {
         return error("결제일, 상호와 결제 금액을 확인하세요.");
     }
+    let mut body = json!({"verified":true,"electronic":electronic,"all_corners":corners,"sharp":sharp,
+        "spent_on":field("rc-date"),"vendor":field("rc-vendor"),"amount":field("rc-amount")});
+    #[cfg(feature = "mobile")]
+    if camera::active() {
+        return camera::submit(body);
+    }
+    let Some(id) = expense() else { return };
+    let Some(file) = PANEL.with_borrow(|p| {
+        p.file
+            .as_ref()
+            .map(|(name, data)| json!({"name":name,"data":data}))
+    }) else {
+        return error("영수증 파일을 선택하세요.");
+    };
+    body["file"] = file;
     write(
         json!({"op":"upload","expense_id":id}),
-        json!({"file":file,"verified":true,"electronic":electronic,"all_corners":corners,"sharp":sharp,
-        "spent_on":field("rc-date"),"vendor":field("rc-vendor"),"amount":field("rc-amount")}),
+        body,
         "증빙 번호가 발급되었습니다. 종이 원본 또는 출력물에 번호를 적으세요.",
     );
 }
@@ -478,6 +496,10 @@ pub(super) fn handle(id: &str) -> bool {
     if id == "dismiss" {
         close();
         return false;
+    }
+    #[cfg(feature = "mobile")]
+    if camera::handle(id) {
+        return true;
     }
     let Some(action) = id.strip_prefix("rc-") else {
         return false;
@@ -556,7 +578,7 @@ pub(super) fn handle(id: &str) -> bool {
                 });
                 render()
             }
-            "add" => show("영수증 추가", UPLOAD.into()),
+            "add" => show("영수증 추가", upload_form()),
             "upload" => upload(),
             "paper" => {
                 let _ = window().print();

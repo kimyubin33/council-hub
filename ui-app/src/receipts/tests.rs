@@ -9,7 +9,7 @@ fn ocr_suggestions_are_editable_and_checked() {
     ]);
     assert_eq!(got, ["2026-03-12", "학교매점", "12345"]);
     assert!(suggestions(&["2026.2.29".into()])[0].is_empty());
-    assert!(UPLOAD.contains("rc-verified"));
+    assert!(upload_form().contains("rc-verified"));
     assert!(delta("1000", "1,500").contains("추가 공동 결재"));
     assert!(delta("1500", "1,000").contains("절감"));
 }

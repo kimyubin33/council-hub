@@ -2,6 +2,8 @@
 use crate::view::{empty, plain};
 use core_types::{ExpenseId, Money, ReceiptId};
 use serde::Deserialize;
+#[cfg(feature = "mobile")]
+pub mod photo;
 mod queue;
 pub use queue::{Queue, comparison};
 #[cfg(test)]
@@ -240,19 +242,24 @@ impl Settlement {
         html + "</div></div>"
     }
 }
-pub const UPLOAD: &str = r#"<div class="row"><button id="rc-back">← 정산 내역</button><small>사진 또는 전자 원본 · 최대 100MB</small></div>
+pub fn upload_form() -> String {
+    format!(
+        r#"<div class="row"><button id="rc-back">← 정산 내역</button><small>사진 또는 전자 원본 · 최대 100MB</small></div>
 <div class="rc-split"><div><label id="rc-drop">영수증을 여기에 놓거나 파일을 선택하세요.
 <input id="rc-file" type="file" accept=".png,.jpeg,.jpg,.pdf"></label>
 <div id="rc-preview"></div></div><div>
 <label>증빙 종류<select id="rc-kind"><option value="photo">종이 영수증 촬영본</option><option value="electronic">전자 원본 · 출력물 제출 필수</option></select></label>
 <p id="rc-ocr" aria-live="polite">사진에서 읽은 값은 노란색으로 표시됩니다.</p>
-<label>사용일<input id="rc-date" type="date" min="0001-01-01" max="9999-12-31"></label>
+{REVIEW_FIELDS}
+<footer><button class="primary" id="rc-upload">검토한 영수증 등록</button></footer></div></div>"#
+    )
+}
+pub const REVIEW_FIELDS: &str = r#"<label>사용일<input id="rc-date" type="date" min="0001-01-01" max="9999-12-31"></label>
 <label>상호<input id="rc-vendor" maxlength="160"></label>
 <label>금액(원)<input id="rc-amount" inputmode="numeric" maxlength="30"></label>
 <div id="rc-quality"><label><input type="checkbox" id="rc-corners"> 네 모서리가 모두 보입니다.</label>
 <label><input type="checkbox" id="rc-sharp"> 글자가 선명하게 보입니다.</label></div>
-<label><input type="checkbox" id="rc-verified"> 날짜·상호·금액을 원본과 대조했습니다.</label>
-<footer><button class="primary" id="rc-upload">검토한 영수증 등록</button></footer></div></div>"#;
+<label><input type="checkbox" id="rc-verified"> 날짜·상호·금액을 원본과 대조했습니다.</label>"#;
 pub fn suggestions(lines: &[String]) -> [String; 3] {
     let mut out: [String; 3] = Default::default();
     for line in lines {

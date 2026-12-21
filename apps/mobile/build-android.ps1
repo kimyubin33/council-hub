@@ -67,6 +67,17 @@ if (!(Test-Path -LiteralPath $cli) -or
 }
 node $cli android init --ci --skip-targets-install
 Confirm-CommandResult 'Android project generation'
+$manifest = Join-Path $project 'app\src\main\AndroidManifest.xml'
+$xml = [IO.File]::ReadAllText($manifest)
+if (!$xml.Contains('android.permission.CAMERA')) {
+    $camera = @'
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+'@
+    $xml = $xml.Replace('<application', $camera.TrimStart() + "`n    <application")
+    [IO.File]::WriteAllText($manifest, $xml, [Text.UTF8Encoding]::new($false))
+}
 Copy-Item -LiteralPath "$PSScriptRoot\MainActivity.kt" -Destination "$project\app\src\main\java\org\council\workroom\MainActivity.kt"
 $icons = "$root\target\mobile-icons"
 node $cli icon ../desktop/src-tauri/icons/icon.png --output $icons
@@ -93,7 +104,9 @@ try {
     Confirm-CommandResult 'APK manifest'
 } finally { Pop-Location }
 if (!($info -match "^package: name='org.council.workroom'") -or
-    !($info -match "^launchable-activity: name='org.council.workroom.MainActivity'")) {
+    !($info -match "^launchable-activity: name='org.council.workroom.MainActivity'") -or
+    !($info -match "^uses-permission: name='android.permission.CAMERA'") -or
+    ($info -match "^uses-permission: name='android.permission.RECORD_AUDIO'")) {
     throw 'Unexpected APK manifest'
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -71,12 +71,26 @@ impl View {
         }
     }
 
+    pub fn can_capture(&self) -> bool {
+        self.account.demo()
+            || self.account.live().is_some_and(|a| {
+                let m = a.space.profile.member;
+                !m.archived
+                    && !a.space.profile.read_only
+                    && m.department_id.is_some()
+                    && matches!(
+                        m.role,
+                        core_types::Role::DeptLead | core_types::Role::Treasurer
+                    )
+            })
+    }
+
     pub fn more(&self) -> String {
         let mut out = String::from(r#"<div class="m-menu glass">"#);
         for (permission, id, glyph, name, note) in [
             (2, "m-files", "folder", "파일", "방별 파일"),
             (3, "m-tasks", "check", "할 일", ""),
-            (1, "m-camera", "paper", "영수증 촬영", "준비 중"),
+            (1, "m-camera", "paper", "영수증 촬영", "증빙 등록"),
             (4, "jump-4", "finance", "예산 현황", "읽기 전용"),
             (7, "jump-7", "records", "공식 기록", "모든 방"),
             (6, "jump-6", "rules", "규율", ""),
@@ -87,13 +101,12 @@ impl View {
             if !self.account.allows(permission) {
                 continue;
             }
-            let (disabled, arrow) = if id == "m-camera" {
-                (" disabled", String::new())
-            } else {
-                ("", icon("chevron"))
-            };
+            if id == "m-camera" && !self.can_capture() {
+                continue;
+            }
+            let arrow = icon("chevron");
             out += &format!(
-                r#"<button class="item" id="{id}"{disabled}><span class="tile">{}</span><b>{name}</b><small>{note}</small>{arrow}</button>"#,
+                r#"<button class="item" id="{id}"><span class="tile">{}</span><b>{name}</b><small>{note}</small>{arrow}</button>"#,
                 icon(glyph)
             );
         }
@@ -140,6 +153,18 @@ mod tests {
         assert!(restricted.demo_calendar.is_none());
         assert!(!restricted.main().contains("m-files") && !restricted.main().contains("공식 기록"));
         assert!(!restricted.account_body().contains("settings-account"));
+    }
+
+    #[test]
+    fn camera_is_limited_to_current_submitters_and_demo() {
+        assert!(View::new(Account::Demo, false).more().contains("m-camera"));
+        for role in [Role::DeptLead, Role::Treasurer] {
+            assert!(View::new(fixture(role, false), false).can_capture());
+            assert!(!View::new(fixture(role, true), false).can_capture());
+        }
+        for role in [Role::President, Role::Admin, Role::VicePresident] {
+            assert!(!View::new(fixture(role, false), false).can_capture());
+        }
     }
 
     #[test]

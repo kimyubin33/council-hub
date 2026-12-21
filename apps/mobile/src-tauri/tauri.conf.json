@@ -9,6 +9,7 @@
     "withGlobalTauri": true,
     "windows": [{
       "label": "main",
+      "useHttpsScheme": true,
       "title": "학생회 업무실",
       "backgroundColor": "#171817"
     }],

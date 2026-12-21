@@ -28,6 +28,28 @@
 #inspector .row:first-child {position:sticky;top:-14px;background:#191f28;z-index:2;padding:4px 0;border-bottom:1px solid var(--line)}
 #alerts {inset:6px;width:auto}
 #shell.mobile #modal {padding:19px;width:min(94%,540px);max-height:94%;overflow:auto}
+#rc .cam {line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+#rc .cam h3 {font-size:18px;line-height:1.45;margin:8px 0 16px}
+#rc .cam p {color:var(--muted);font-size:14px}
+#rc .cam small {display:block;margin-top:9px;color:var(--muted)}
+#rc .cam button {width:100%;height:auto;min-height:46px;margin-top:9px;padding:10px 12px;font-size:14px;white-space:normal}
+#rc .cam button:not(.primary) {border:1px solid var(--line);background:#abcfff0d;color:var(--text);border-radius:13px}
+#rc .cam button.item {text-align:left;justify-content:space-between}
+#rc .cam button.item small {margin-top:2px}
+#rc .cam label {font-size:14px;color:var(--text)}
+#rc .cam label:has(input[type=checkbox]) {min-height:40px;display:flex;align-items:center;gap:6px;margin:4px 0}
+#rc .cam input[type=checkbox] {flex:none;width:20px;height:20px}
+#rc .cam input:not([type=checkbox]) {font-size:16px}
+.cam-step,.cam-result strong {color:var(--accent);font-weight:700}
+.cam-step {font-size:13px}
+.cam-result {text-align:center;padding:14px 0}
+.cam-result strong {display:block;font-size:28px;letter-spacing:.02em;user-select:text}
+.cam-frame,.cam-photo {position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#0b1119;border-radius:16px}
+.cam-frame::after {content:"";position:absolute;inset:10% 20%;border:2px dashed #ffffffd9;border-radius:8px;box-shadow:0 0 0 50vh #0813224d;pointer-events:none}
+#cam-video {display:block;max-height:51vh;width:100%;min-height:24vh;object-fit:contain}
+#cam-preview {display:block;max-width:100%;height:auto;max-height:46vh;object-fit:contain}
+#rc:has(#rc-upload) #cam-preview {max-height:32vh}
+#rc:has(.cam) #rc-error {position:sticky;bottom:0;background:#482d2e;z-index:1}
 #warning,#alert-toast {max-width:92vw;bottom:calc(var(--tabs) + 10px);white-space:normal}
 #space #alert-toast {bottom:8px}
 #shell.mobile #space.ai-wide #ai-dock {width:100%;padding:12px;min-height:0}

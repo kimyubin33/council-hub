@@ -57,6 +57,7 @@ pub fn build(dev: bool, mobile: bool) -> Result<(), Box<dyn Error>> {
     }
     if mobile {
         use std::io::Write;
+        fs::copy(root.join("ui/app/camera.js"), output.join("camera.js"))?;
         let mut sheet = fs::OpenOptions::new()
             .append(true)
             .open(output.join("screen.css"))?;
