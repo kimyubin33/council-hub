@@ -19,7 +19,7 @@
 1. [Firebase Android 앱 등록](https://firebase.google.com/docs/android/setup)에 따라 패키지 `org.council.workroom`을 등록한 뒤 Android용 `google-services.json`을 저장소 밖에 둡니다. 이 파일은 앱용 공개 식별자를 제공하며 앱에 포함됩니다. Android API 키는 앱 패키지와 실제 서명 인증서에 맞게 제한하세요.
 2. 서버에서 [FCM HTTP v1](https://firebase.google.com/docs/cloud-messaging/send/v1-api)을 활성화하고 메시지 발송 권한이 있는 서비스 계정을 준비합니다. 서비스 계정 JSON은 서버 프로세스만 읽을 수 있는 비공개 경로에 둡니다. 서버 환경 변수 `COUNCIL_FCM_CREDENTIALS`에는 파일 경로만 지정합니다. 서비스 계정 파일을 앱에 넣거나 GitHub에 올리지 마세요.
 3. [DB 적용 절차](../README.md#개발용-데이터베이스)에 따라 [0027 마이그레이션](../crates/db/migrations/0027_push_devices.sql)을 적용하고 [실행 계정 권한](../scripts/grant-journal.sql)을 갱신한 뒤 서버를 다시 시작합니다. 서비스 계정 경로가 없으면 푸시 발송과 기기 등록을 비활성화하고 기존 앱 알림은 유지합니다.
-4. 빌드 PC에서 학생회 서버의 HTTPS 주소와 조직 UUID를 지정하고 아래처럼 Android 설정 파일을 연결합니다. 서버 키가 들어 있는 파일을 선택하지 마세요.
+4. 빌드 PC에서 학생회 서버의 HTTPS 주소와 조직 UUID v7을 지정하고 아래처럼 Android 설정 파일을 연결합니다. 서버 키가 들어 있는 파일을 선택하지 마세요.
 
 ```powershell
 $env:COUNCIL_ANDROID_SERVER_URL = 'https://council.example.org'
@@ -38,6 +38,50 @@ powershell.exe -NoProfile -File .\apps\mobile\build-android.ps1
 - [FCM 발송 코드](../crates/server/src/auth/workspace/push/fcm.rs)는 수신 기기 토큰과 임의의 연결 식별자를 사용합니다. 알림 데이터에 서류명·금액·대화 본문·이름·세션 토큰을 넣지 않습니다. [Android 수신 코드](../apps/mobile/DevicePlugin.kt)는 저장된 식별자와 일치할 때만 안내를 표시합니다. 로그아웃과 임기 전환 때 이전 연결을 지웁니다.
 - FCM이 요청을 수락하면 현재 묶음을 기록합니다. 일시 오류는 2분 후부터 재시도하고, 등록 해제를 확인하면 토큰을 삭제합니다. 전송 수락만으로 휴대전화 수신을 확정할 수는 없습니다.
 - [Android의 알림 권한](https://developer.android.com/develop/ui/views/notifications/notification-permission)과 [기기 인증 지원 범위](https://developer.android.com/identity/sign-in/biometric-auth)를 참고하세요.
+
+## 실기기 사전 점검
+
+시험용 휴대전화에서 USB 디버깅을 켜고 신뢰하는 빌드 PC에 연결한 뒤 휴대전화에 표시되는 연결 요청을 확인하세요. 위의 세 환경 변수를 설정해 빌드한 PowerShell에서 프로젝트 루트를 기준으로 실행합니다.
+
+```powershell
+powershell.exe -NoProfile -File .\apps\mobile\check-device.ps1
+```
+
+[점검 도구](../apps/mobile/check-device.ps1)는 설치나 권한 변경, 로그인, 알림 발송을 하지 않습니다. 여러 기기를 연결했다면 아래 명령에서 시험용 기기를 선택하세요. 일련번호는 PC에서만 사용하세요.
+
+```powershell
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+$adb = Join-Path $sdk 'platform-tools\adb.exe'
+& $adb devices
+$serial = Read-Host '시험용 기기의 일련번호'
+powershell.exe -NoProfile -File .\apps\mobile\check-device.ps1 -Serial $serial
+```
+
+| 항목 | 확인할 내용 |
+| --- | --- |
+| 앱 설정 | HTTPS 서버 주소와 학생회 UUID v7을 지정합니다. Android 설정 파일의 패키지와 Firebase 앱 ID의 프로젝트 번호가 일치해야 합니다. 서버 서비스 계정 파일은 사용할 수 없습니다. |
+| 시험 서버 | PC에서 `GET /api/v1/ready`가 HTTP 200과 `{"status":"ready"}`를 반환하는지 확인합니다. 휴대전화에서의 접속과 서버의 FCM 발송 권한은 수동 시험에서 확인합니다. |
+| APK | 빌드 시 APK 옆에 `.build.json` 파일로 모드, 설정 해시와 파일 해시만 저장합니다. 기록이 없거나 설정을 바꿨으면 다시 빌드합니다. |
+| 실기기 | Android 8 이상, ARM64, 카메라와 사용 가능한 Google Play 서비스 패키지를 확인합니다. 에뮬레이터는 실기기 검사에서 제외합니다. |
+| 설치본 | 기기에 설치된 기본 APK의 SHA-256을 로컬 ARM64 APK와 비교합니다. 기기가 해시 읽기를 차단한 경우에도 일치로 처리하지 않습니다. |
+
+설치본만 없거나 다르다면 **시험용 기기와 시험용 Firebase 빌드**를 다시 확인한 뒤 아래 명령으로 설치하고 재점검합니다. 기존 앱이 다른 서명으로 설치되어 있다면 설치가 실패할 수 있습니다. 데이터가 있는 앱을 임의로 삭제하지 마세요.
+
+```powershell
+& $adb -s $serial install -r .\target\android\council-hub-arm64-v8a-debug.apk
+powershell.exe -NoProfile -File .\apps\mobile\check-device.ps1 -Serial $serial
+```
+
+종료 코드 `2`는 준비할 항목이 남았음을, `0`은 수동 시험을 시작할 수 있음을 뜻합니다. `target/android/device-check.md`에는 시각, 항목별 조치와 직접 확인할 목록만 기록됩니다. 점검할 때마다 파일이 갱신되므로 기록은 별도 복사본에 남기세요.
+
+### 로컬에서 다시 검증하기
+
+첫 번째 명령은 휴대전화와 네트워크 없이 모의 응답으로 점검 도구를 검사합니다. 두 번째 명령은 [테스트 전용 PostgreSQL](../README.md#개발용-데이터베이스)에 연결되는 `TEST_DATABASE_URL`을 지정한 경우에만 실행하세요. [서버 통합 테스트](../crates/server/tests/cases/android.rs)는 HTTP 라우터와 임시 DB에서 로그인, 알림 수신자, 공동 결재, 지출 예약액, 증빙 중복 방지와 원본 조회 권한을 확인합니다. 푸시 발송에는 모의 발송기를, 촬영 파일에는 시험용 PNG를 씁니다.
+
+```powershell
+powershell.exe -NoProfile -NonInteractive -File .\apps\mobile\test-device.ps1
+cargo test --locked -p server --test auth approval::expenses::android:: -- --ignored
+```
 
 ## 실제 기기 통과 검사
 

@@ -15,9 +15,20 @@ impl Fixture {
     }
 }
 
-struct Phone {
+pub(super) struct Phone {
     attempts: Mutex<Vec<Uuid>>,
     status: u16,
+}
+impl Phone {
+    pub(super) fn accepting() -> Self {
+        Self {
+            attempts: Mutex::default(),
+            status: 200,
+        }
+    }
+    pub(super) fn received(&self) -> Vec<Uuid> {
+        std::mem::take(&mut *self.attempts.lock().unwrap())
+    }
 }
 #[async_trait::async_trait]
 impl Gateway for Phone {
@@ -63,10 +74,7 @@ async fn push_is_session_bound_private_and_retries_only_unread_work() -> Result 
         f.request("PUT", &path, &chair, token.clone(), 200).await
     );
     let binding: Uuid = serde_json::from_value(first["binding"].clone())?;
-    let mut phone = Phone {
-        attempts: Mutex::new(vec![]),
-        status: 200,
-    };
+    let mut phone = Phone::accepting();
     push::sweep(&f.pool, &phone).await.unwrap();
     phone.attempts.lock().unwrap().clear();
     f.submit_plan(&author).await;

@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "android.rs"]
+mod android;
 #[path = "files.rs"]
 mod files;
 #[path = "receipts.rs"]

@@ -23,15 +23,8 @@ $NativeTarget = [IO.Path]::GetFullPath($NativeTarget)
 if ($NativeTarget -match '[^\x00-\x7f]') { throw 'Use an ASCII-only directory for -NativeTarget (Windows NDK linker).' }
 $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 if (!$env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '4' }
-if ($env:COUNCIL_ANDROID_SERVER_URL -or $env:COUNCIL_ANDROID_ORG_ID) {
-    $address = $env:COUNCIL_ANDROID_SERVER_URL -as [uri]
-    $org = $env:COUNCIL_ANDROID_ORG_ID -as [guid]
-    if (!$address -or !$address.IsAbsoluteUri -or $address.Scheme -ne 'https' -or
-        !$address.Host -or $address.UserInfo -or $address.Query -or $address.Fragment -or
-        $address.AbsolutePath -ne '/' -or !$org -or $org -eq [guid]::Empty) {
-        throw 'Use only a public HTTPS origin and the organization UUID, or leave both unset.'
-    }
-}
+. "$PSScriptRoot\android-config.ps1"
+$clientConfig = Get-CouncilAndroidConfig
 $cli = 'node_modules/@tauri-apps/cli/tauri.js'
 $project = "$PSScriptRoot\src-tauri\gen\android"
 $tools = Get-ChildItem -LiteralPath "$env:ANDROID_HOME\build-tools" -Directory |
@@ -111,26 +104,7 @@ if (!$xml.Contains('.CouncilMessaging')) {
     [IO.File]::WriteAllText($manifest, $xml, [Text.UTF8Encoding]::new($false))
 }
 # Rewrite even for a demo build so a previous Firebase project cannot leak into it.
-$values = '<resources/>'
-if ($env:COUNCIL_ANDROID_FIREBASE_JSON) {
-    if (!$env:COUNCIL_ANDROID_SERVER_URL) { throw 'Set the Android server and organization before Firebase.' }
-    $cfg = Get-Content -LiteralPath $env:COUNCIL_ANDROID_FIREBASE_JSON -Raw -Encoding UTF8 | ConvertFrom-Json
-    $apps = @($cfg.client | Where-Object { $_.client_info.android_client_info.package_name -ceq 'org.council.workroom' })
-    if ($apps.Count -ne 1) { throw 'Expected exactly one org.council.workroom Firebase client.' }
-    $fields = [ordered]@{
-        google_app_id = $apps[0].client_info.mobilesdk_app_id
-        google_api_key = @($apps[0].api_key)[0].current_key
-        gcm_defaultSenderId = $cfg.project_info.project_number
-        project_id = $cfg.project_info.project_id
-    }
-    $values = '<resources>'
-    foreach ($pair in $fields.GetEnumerator()) {
-        if ($pair.Value -cnotmatch '^[a-zA-Z0-9:_-]{1,200}$') { throw 'Missing or invalid Firebase client field.' }
-        $values += '<string translatable="false" name="' + $pair.Key + '">' + $pair.Value + '</string>'
-    }
-    $values += '</resources>'
-}
-[IO.File]::WriteAllText("$project\app\src\main\res\values\council_firebase.xml", $values, [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText("$project\app\src\main\res\values\council_firebase.xml", $clientConfig.Resources, [Text.UTF8Encoding]::new($false))
 $icons = "$root\target\mobile-icons"
 node $cli icon ../desktop/src-tauri/icons/icon.png --output $icons
 Confirm-CommandResult 'Launcher icons'
@@ -181,4 +155,6 @@ $out = "$root\target\android"
 [IO.Directory]::CreateDirectory($out) | Out-Null
 $file = Join-Path $out "council-hub-$abi-debug.apk"
 Copy-Item -LiteralPath $apk -Destination $file
+Write-CouncilBuildRecord -Apk $file -Config $clientConfig
+Write-Host "Android build mode: $($clientConfig.Mode)"
 Get-FileHash -Algorithm SHA256 -LiteralPath $file | Format-List

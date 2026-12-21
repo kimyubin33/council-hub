@@ -1,12 +1,16 @@
 # 개발 현황
 
-2026년 12월 21일 기준으로 [Windows 데스크톱 앱](../apps/desktop/README.md)에서 시험 서버에 로그인해 임기별 방과 공식 기록을 조회할 수 있다. [로그인](screenshots/login.png) · [체험용 현황](screenshots/home.png) · [기획부 방](screenshots/rooms.png) · [홍보부 공식 서류](screenshots/records.png) 화면은 가상 자료로 촬영했다.
+2026년 12월 22일 기준으로 [Windows 데스크톱 앱](../apps/desktop/README.md)에서 시험 서버에 로그인해 임기별 방과 공식 기록을 조회할 수 있다. [로그인](screenshots/login.png) · [체험용 현황](screenshots/home.png) · [기획부 방](screenshots/rooms.png) · [홍보부 공식 서류](screenshots/records.png) 화면은 가상 자료로 촬영했다.
 
 ## 7-2 Windows 업데이트
 
 alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](updates.md)를 지원한다. 시작할 때와 실행 중 6시간마다 확인하고 다음 실행 때 설치한다. Windows 설치 파일과 버전에 대한 서명 검증, 손상된 캐시 거부, 도움말 상태 표시를 시험했다. 정식 버전 간 실제 업그레이드, macOS·Android 배포, 서버의 최소 지원 버전 적용과 새 PC 로그인 검증은 남아 있다.
 
 ## 6단계 모바일
+
+6-4a에서 [실기기 사전 점검](android-push.md#실기기-사전-점검)을 추가했다. 시험 서버의 준비 응답과 앱 설정, 기기 사양, 빌드한 파일과 설치본의 일치 여부를 확인한다. 현재는 체험용 APK만 있고 시험 서버·Firebase 설정과 연결된 실기기가 없어 **준비 필요**로 표시된다.
+
+임시 PostgreSQL에서 지출·알림 통합 테스트 34개가 통과했다. [모바일 업무 흐름 검사](../crates/server/tests/cases/android.rs)에서 결재 알림 대상, 두 번째 승인 후 예산 예약, 영수증 중복 등록 방지와 원본 대조, 로그아웃 이후 발송 차단을 확인했다. FCM 발송과 카메라 입력은 모의 자료로 시험했다.
 
 6-4에서 [Android 푸시와 기기 인증](android-push.md)을 구현했다. FCM HTTP v1 발송과 기기 등록, 임기·권한·수신 설정·방해 금지 검사, 재시도와 중복 발송 방지를 연결했다. Android는 승인 요청마다 운영체제 본인 확인을 거치며 확인 실패 시 전송하지 않는다. 체험 모드에서 [잠금 미설정](screenshots/android-unlock-required.png), [취소](screenshots/android-unlock-cancel.png), [기기 인증 성공](screenshots/android-unlock-verified.png)을 확인했다.
 

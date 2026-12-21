@@ -19,6 +19,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Test Android build configuration and device checks
+        if: runner.os == 'Windows'
+        run: powershell.exe -NoProfile -NonInteractive -File .\apps\mobile\test-device.ps1
       - name: Select stable Rust
         run: rustup show active-toolchain
       - run: cargo fmt --all -- --check

@@ -58,11 +58,17 @@ powershell.exe -NoProfile -File .\apps\mobile\build-android.ps1
 
 ## 실행과 서버 연결
 
-서버 설정이 없는 APK에서는 **체험 모드로 둘러보기**를 선택하세요. 시험 서버에 연결할 때만 빌드 전에 환경 변수 `COUNCIL_ANDROID_SERVER_URL`과 `COUNCIL_ANDROID_ORG_ID`를 함께 설정합니다. 경로·사용자 정보·질의 문자열이 없는 HTTPS 주소와 학생회 UUID만 사용합니다. 두 값은 APK에 포함되므로 토큰이나 비밀번호 등 비밀값을 넣지 마세요.
+서버 설정이 없는 APK에서는 **체험 모드로 둘러보기**를 선택하세요. 시험 서버에 연결할 때만 빌드 전에 환경 변수 `COUNCIL_ANDROID_SERVER_URL`과 `COUNCIL_ANDROID_ORG_ID`를 함께 설정합니다. 경로·사용자 정보·질의 문자열이 없는 HTTPS 주소와 학생회 UUID v7만 사용합니다. 두 값은 APK에 포함되므로 토큰이나 비밀번호 등 비밀값을 넣지 마세요.
 
 [공통 세션 코드](../desktop/src-tauri/src/session/mod.rs)는 기존 로그인 및 임기별 권한 검사를 사용합니다. 장부 정정, 통장 대조, 마감과 관리 변경은 데스크톱에서 처리합니다.
 
 모바일 UI 단위 테스트는 프로젝트 루트에서 `cargo test --locked -p ui-app --features mobile`로 실행합니다. [모바일 전용 스타일](../../ui/app/mobile.css)은 모바일 화면을 빌드할 때만 적용됩니다.
+
+## 실기기 사전 점검
+
+프로젝트 루트에서 같은 빌드 설정으로 `powershell.exe -NoProfile -File .\apps\mobile\check-device.ps1`을 실행하세요. 휴대전화가 여러 대라면 `-Serial` 뒤에 시험 기기의 일련번호를 지정합니다. 결과는 `target/android/device-check.md`에 저장됩니다. 체험용 APK도 확인할 수 있지만 실제 알림과 결재 시험에는 Firebase를 설정한 시험용 APK가 필요합니다.
+
+[시험용 APK 설치와 점검 결과 해석](../../docs/android-push.md#실기기-사전-점검) · [직접 확인할 항목](../../docs/android-push.md#실제-기기-통과-검사)
 
 ## 자체 AI 제외 확인
 
