@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::time::Duration;
 
+pub mod lookup;
 mod receipt;
 #[cfg(test)]
 mod tests;
@@ -220,6 +221,9 @@ impl Lines {
 
 fn instruction(task: Task) -> Result<&'static str, Error> {
     Ok(match task {
+        Task::FindRule => {
+            "question에 직접 답하는 조항 하나를 articles에서 선택하세요. key에는 선택한 조항의 key를 그대로 쓰고 summary에는 그 조항의 내용만 한국어 한 줄로 짧게 요약하세요. 인원과 기한은 원문의 숫자를 유지하세요. 조항 번호, 금액, 해석, 추측을 쓰지 마세요. 적합한 조항이 없으면 key를 none으로 하고 summary는 비워 두세요."
+        }
         Task::QuickCheck => {
             "자료 끝의 질문에 자료의 사실만 사용해 한두 문장으로 직접 답하세요. 수량은 숫자나 인원으로 답하고, 가능 여부를 물으면 가능한지와 그 조건을 분명히 쓰세요."
         }
@@ -312,7 +316,9 @@ fn body(model: &Model, req: &Request) -> Result<Value, Error> {
     }
     let mut data = json!({"model":model.name(),"messages":messages,"stream":true,"think":false,
         "options":{"num_ctx":4096, "num_predict":req.max_output_tokens(),"temperature":0,"seed":42}});
-    if req.task() == Task::ReceiptOcr {
+    if req.task() == Task::FindRule {
+        data["format"] = lookup::Check::new(req)?.schema();
+    } else if req.task() == Task::ReceiptOcr {
         data["format"] = receipt::schema();
     } else if req.task() == Task::ExtractTasks {
         data["format"] = json!({"type":"object","properties":{"lines":{"type":"array","items":{"type":"integer"}}},"required":["lines"],"additionalProperties":false});
@@ -351,6 +357,7 @@ fn selected_lines(source: &str, answer: &str) -> Result<String, Error> {
 }
 
 enum Checked {
+    Rule(lookup::Check),
     Receipt(receipt::Check),
     Tasks { source: String, output: String },
 }
@@ -358,12 +365,14 @@ enum Checked {
 impl Checked {
     fn append(&mut self, part: &str) {
         match self {
+            Self::Rule(check) => check.output.push_str(part),
             Self::Receipt(check) => check.output.push_str(part),
             Self::Tasks { output, .. } => output.push_str(part),
         }
     }
     fn finish(&self) -> Result<String, Error> {
         match self {
+            Self::Rule(check) => check.checked(),
             Self::Receipt(check) => check.checked(),
             Self::Tasks { source, output } => selected_lines(source, output),
         }
@@ -434,7 +443,9 @@ impl AiProvider for Ollama {
     }
     async fn stream(&self, request: Request) -> Result<Response<'_>, Error> {
         let data = body(&self.model, &request)?;
-        let checked = if matches!(request.task(), Task::ReceiptOcr | Task::ExtractTasks) {
+        let checked = if request.task() == Task::FindRule {
+            Some(Checked::Rule(lookup::Check::new(&request)?))
+        } else if matches!(request.task(), Task::ReceiptOcr | Task::ExtractTasks) {
             let [Message::User(text)] = request.messages() else {
                 return Err(Error::Rejected);
             };

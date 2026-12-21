@@ -4,6 +4,8 @@
 
 [제정 미리보기](screenshots/rules-preview.png) · [시행판 열람](screenshots/rules-book.png) · [개정 전후](screenshots/rules-change.png) · [공고](screenshots/rules-history.png) · [공동 발의](screenshots/rules-signatures.png)
 
+**규율에 질문**에 찾고 싶은 내용을 적고 **조항 찾기**를 누른다. [자체 AI로 규율 찾기](ai-rule-finder.md)에서 한 줄 요약과 원문을 확인할 수 있다. 모델이 없으면 검색된 조항만 보여 준다.
+
 **규정 해석 묻기**를 누르면 검색어를 [AI 도우미](ai-guidance.md)의 질문 칸으로 옮긴다. 모델과 질문을 확인하고 **보내기**를 누른 뒤 답변 아래 근거 조항을 펼쳐 본다. 의결 전 초안은 그 상태를 표시한다.
 
 ## 처음 제정할 때

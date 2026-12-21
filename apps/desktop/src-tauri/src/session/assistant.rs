@@ -3,6 +3,8 @@
 use super::*;
 use ai::amounts::{Sheet, Source, mentions_amount};
 mod grounded;
+#[cfg(feature = "local-ai")]
+mod lookup;
 use ai::{Route, Task};
 use core_types::workspace::{ReviewAdvice, ReviewSubject};
 use core_types::{AiRequestId, RoomId};
@@ -288,6 +290,18 @@ impl Scope<'_> {
         }
         if task == Task::InterpretRules {
             return self.interpret(provider, question).await;
+        }
+        // A general answer must not bypass the rule picker or send its
+        // question to the selected cloud model.
+        if matches!(task, Task::Chat | Task::QuickAnswer) && question.contains("규율") {
+            return Err("규율 찾기에서 원문을 먼저 확인하세요.");
+        }
+        #[cfg(feature = "local-ai")]
+        if task == Task::FindRule && provider == "ollama" {
+            return match self.find_rule(window, question).await {
+                Err(NO_LOCAL) => Ok(json!({"search_only":true})),
+                result => result,
+            };
         }
         let answer = match task.route() {
             Route::Local

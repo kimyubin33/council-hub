@@ -140,119 +140,15 @@ fn candidates(q: &str, current: &Value, mut articles: Vec<Article>) -> AuthResul
             }
         }
     }
-    // A reference such as "세칙 제12조" must resolve to the heading itself.
-    // Never substitute the charter's article 12 or a cross-reference in prose.
-    let compact = q.split_whitespace().collect::<String>();
-    let mut exact = HashSet::new();
-    for (start, _) in compact.match_indices('제') {
-        let Some((digits, _)) = compact[start + '제'.len_utf8()..].split_once('조') else {
-            continue;
-        };
-        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-            continue;
-        }
-        let part = ["헌장", "세칙", "부칙"]
-            .into_iter()
-            .find(|part| compact[..start].ends_with(part));
-        let label = format!("제{digits}조");
-        let mut found = false;
-        for (i, article) in articles.iter().enumerate() {
-            let heading = article
-                .title
-                .strip_prefix("세칙 ")
-                .or_else(|| article.title.strip_prefix("부칙 "))
-                .unwrap_or(&article.title);
-            if part.is_none_or(|p| article.document.ends_with(p)) && heading.starts_with(&label) {
-                found = true;
-                exact.insert(i);
-            }
-        }
-        if !found {
-            return Err(NONE);
-        }
-    }
-    let lower = q.to_lowercase();
-    let terms = lower
-        .split(|c: char| !c.is_alphanumeric())
-        .filter_map(|word| {
-            let stem = [
-                "에서는",
-                "으로",
-                "에서",
-                "까지",
-                "으로는",
-                "이면",
-                "인가요",
-                "은",
-                "는",
-                "을",
-                "를",
-                "이",
-                "가",
-                "의",
-                "에",
-                "도",
-                "와",
-                "과",
-            ]
-            .iter()
-            .find_map(|p| word.strip_suffix(p).filter(|s| s.chars().count() >= 2))
-            .unwrap_or(word);
-            (stem.chars().count() >= 2
-                && ![
-                    "어떤",
-                    "어떻게",
-                    "경우",
-                    "알려",
-                    "주세요",
-                    "해당",
-                    "규정",
-                    "지침",
-                    "학교",
-                    "재정",
-                    "회칙",
-                    "해석",
-                    "대한",
-                    "대해",
-                    "학칙",
-                    "있는",
-                    "있나요",
-                    "합니다",
-                    "하나요",
-                ]
-                .contains(&stem))
-            .then_some(stem)
-        })
-        .collect::<HashSet<_>>();
-    let mut ranked = Vec::new();
-    for (i, article) in articles.into_iter().enumerate() {
-        if !exact.is_empty() && !exact.contains(&i) {
-            continue;
-        }
-        let title = article.title.to_lowercase();
-        let body = article.body.to_lowercase();
-        let mut score = i32::from(exact.contains(&i));
-        for &word in &terms {
-            if title.contains(word) {
-                score += 6;
-            } else if body.contains(word) {
-                score += 1;
-            }
-        }
-        if score > 0 && !article.body.is_empty() {
-            ranked.push((score, article));
-        }
-    }
-    ranked.sort_by_key(|(s, _)| std::cmp::Reverse(*s));
-    let selected = ranked
-        .into_iter()
-        .take(5)
-        .map(|(_, a)| a)
+    let rows = articles
+        .iter()
+        .map(|a| (a.document.as_str(), a.title.as_str(), a.body.as_str()))
         .collect::<Vec<_>>();
-    if selected.is_empty() {
+    let indices = book::search::rank(q, &rows);
+    if indices.is_empty() {
         return Err(NONE);
     }
-    Ok(selected)
+    Ok(indices.into_iter().map(|i| articles[i].clone()).collect())
 }
 
 fn validate(result: Response, candidates: &[Article]) -> AuthResult<Value> {

@@ -2,6 +2,7 @@
 //! A span excludes the separator, so applying one motion preserves every
 //! other article and all surrounding bytes (including CRLF).
 use std::{collections::BTreeMap, ops::Range};
+pub mod search;
 
 pub const DRAFT: &str = include_str!("../../../규율.md");
 pub const LIMIT: usize = 48 * 1024;

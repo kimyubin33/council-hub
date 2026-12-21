@@ -6,6 +6,7 @@ use crate::{
 };
 use core_types::rules::{Book, DRAFT, LINKS, parse};
 use serde_json::Value;
+pub mod lookup;
 pub fn source(d: &Value) -> &str {
     d["source"].as_str().unwrap_or(DRAFT)
 }
@@ -74,6 +75,11 @@ pub fn page(d: &Value, selected: usize) -> String {
     format!(
         r#"<div class="hb-head ru-head"><div><span class="tag gold">{status}</span><h1>학생회 운영 규율</h1></div><div class="ru-actions">{tools}<button id="ru-export">원문 내보내기 .md</button></div></div>
     <div class="ru-filter field">{}<input type="search" id="ru-q" placeholder="전체 조항에서 검색 · 넘김 요청, 세칙 6" maxlength="120" aria-label="규율 검색"></div>
+    <div class="ru-lookup">
+      <div class="ru-ask-line"><label for="ru-ask">규율에 질문</label><input id="ru-ask" maxlength="650" autocomplete="off" placeholder="외부 보고는 몇 명이 해야 하나요?"><button class="primary" id="ru-find">조항 찾기</button><button id="ru-find-stop" hidden>중단</button></div>
+      <small id="ru-ask-tip">이 PC의 자체 AI로 요약합니다. 모델이 없으면 관련 조항만 표시합니다.</small>
+      <div id="ru-answer" role="status"></div>
+    </div>
     <div id="ru-body">{}</div>"#,
         crate::view::icon("search"),
         content(d, selected, "")

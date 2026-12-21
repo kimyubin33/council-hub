@@ -18,7 +18,7 @@ Windows 앱의 **AI → 이 PC의 모델 설정**을 엽니다. 체험 모드에
 
 [로컬 연결 코드](../crates/ai/src/ollama.rs)는 두 Gemma 4 태그만 허용합니다. [설치 목록](https://docs.ollama.com/api/tags)과 [모델 정보](https://docs.ollama.com/api/show)를 확인하고 원격 모델 표시가 있으면 요청을 중단합니다. HTTP 프록시와 리디렉션은 사용하지 않습니다. 신뢰하는 PC의 Ollama가 해당 포트를 운영해야 합니다. Ollama 자체의 클라우드 기능도 끄려면 [공식 설정 안내](https://docs.ollama.com/faq)를 확인하세요.
 
-[모델 받기](https://docs.ollama.com/api/pull)는 완료 신호와 설치 정보 재확인이 모두 필요합니다. [응답 스트리밍](https://docs.ollama.com/api/chat)은 마지막 사용량을 확인하며, 중단이나 출력 한도 도달을 성공으로 표시하지 않습니다. 자체 AI 비용은 0원입니다. 모델이 없거나 요청이 실패해도 클라우드로 전환하지 않습니다. 업무 판단과 규율 조항 선택에는 별도 기능이 필요합니다.
+[모델 받기](https://docs.ollama.com/api/pull)는 완료 신호와 설치 정보 재확인이 모두 필요합니다. [응답 스트리밍](https://docs.ollama.com/api/chat)은 마지막 사용량을 확인하며, 중단이나 출력 한도 도달을 성공으로 표시하지 않습니다. 자체 AI 비용은 0원입니다. 모델이 없거나 요청이 실패해도 클라우드로 전환하지 않습니다. [규율 찾기](ai-rule-finder.md)에서는 이 PC의 자체 AI로 조항을 고르고 요약합니다. 적용 여부를 묻는 표현을 감지하면 원문과 [클라우드 해석](ai-guidance.md) 단추를 표시합니다.
 
 ## 개발과 재검증
 

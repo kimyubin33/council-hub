@@ -193,7 +193,13 @@ fn history() {
             h.set_inner_html(&html);
         }
     });
-    h.set_scroll_top(h.scroll_height());
+    if PANEL.with_borrow(|p| p.turns.last().is_some_and(|(_, v)| v["lookup"] == true)) {
+        if let Some(last) = h.last_element_child() {
+            last.scroll_into_view();
+        }
+    } else {
+        h.set_scroll_top(h.scroll_height());
+    }
 }
 fn error(e: &str) {
     match e {
@@ -232,6 +238,9 @@ fn models(usage: Value) {
     by("ai-meter").set_inner_html(&ui::meter(&usage));
     PANEL.with_borrow_mut(|p| p.usage = usage);
 }
+fn finding(p: &Panel) -> bool {
+    p.tool == Some("find_rule") || (p.tool.is_none() && question().value().contains("규율"))
+}
 fn local(p: &Panel) -> bool {
     match p.tool {
         Some("summarize" | "proofread") => true,
@@ -241,7 +250,8 @@ fn local(p: &Panel) -> bool {
 }
 fn update() {
     PANEL.with_borrow(|p| {
-        let is_local = local(p);
+        let find=finding(p);
+        let is_local = find || local(p);
         let usage = &p.usage;
         let provider = select("ai-provider").value();
         let allowed = usage["local_ai"] == true;
@@ -249,7 +259,15 @@ fn update() {
         let limit = ["personal", "organisation"]
             .iter()
             .any(|k| usage[*k]["remaining_won"] == 0);
-        let (tip, can) = if usage.is_null() {
+        let (tip, can) = if find {
+            if core_types::rules::search::needs_interpretation(&question().value()) {
+                ("규율 원문만 찾습니다. 적용 여부는 별도로 해석을 요청하세요.",true)
+            } else if allowed && p.local_ready {
+                ("이 PC에서 규율 조항만 찾아 요약합니다. 방 자료는 사용하지 않습니다.",true)
+            } else {
+                ("자체 AI 요약 없이 규율 원문만 검색합니다.",true)
+            }
+        }else if usage.is_null() {
             ("모델과 사용 권한을 확인한 후 질문할 수 있습니다.", false)
         } else if is_local {
             if !by("shell").class_list().contains("local-ai") {
@@ -303,7 +321,7 @@ fn update() {
         attr(
             "ai-quick",
             "aria-pressed",
-            if is_local { "true" } else { "false" },
+            if is_local && !find { "true" } else { "false" },
         );
         select("ai-provider").set_disabled(is_local || p.sending || provider.is_empty());
         select("ai-room").set_disabled(p.screen.page == 2 || p.sending);
@@ -314,6 +332,7 @@ fn update() {
             .set_disabled(!can);
         for (id, task) in [
             ("ai-summary", "summarize"),
+            ("ai-find","find_rule"),
             ("ai-proof", "proofread"),
             ("ai-budget", "assess_budget_fit"),
             ("ai-review", "review_document"),
@@ -323,7 +342,7 @@ fn update() {
                 attr(
                     id,
                     "aria-pressed",
-                    if p.tool == Some(task) {
+                    if p.tool == Some(task) || (task=="find_rule" && find) {
                         "true"
                     } else {
                         "false"
@@ -400,7 +419,9 @@ fn send() {
     let id = next();
     let (task, provider) = PANEL.with_borrow_mut(|p| {
         p.sending = true;
-        if local(p) {
+        if finding(p) {
+            ("find_rule", "ollama".to_owned())
+        } else if local(p) {
             (p.tool.unwrap_or("quick_answer"), "ollama".to_owned())
         } else {
             (p.tool.unwrap_or("chat"), select("ai-provider").value())
@@ -419,20 +440,31 @@ fn send() {
     label("ai-status", "답변을 준비하고 있습니다.");
     update();
     spawn_local(async move {
-        let response = api::call("ai_panel", payload).await;
+        let response = if task == "find_rule" {
+            let (term, allow) = PANEL
+                .with_borrow(|p| (p.screen.term, p.usage["local_ai"] == true && p.local_ready));
+            let Some(term) = term else { return };
+            rules::lookup::ask(term, id, &q, allow).await
+        } else {
+            api::call("ai_panel", payload).await
+        };
         if !current(id) {
             return;
         }
         PANEL.with_borrow_mut(|p| p.sending = false);
         match response {
             Ok(reply) => {
-                models(reply["usage"].clone());
+                if task != "find_rule" {
+                    models(reply["usage"].clone());
+                }
                 PANEL.with_borrow_mut(|p| {
                     if p.turns.len() >= 8 {
                         p.turns.remove(0);
                     }
                     p.turns.push((q, reply));
-                    if p.tool != Some("interpret_rules") {
+                    if task == "find_rule" {
+                        p.tool = Some("find_rule");
+                    } else if p.tool != Some("interpret_rules") {
                         p.tool = None;
                     }
                 });
@@ -452,6 +484,7 @@ fn send() {
 fn tool(id: &str) {
     let text = question().value();
     let (task, message) = match id {
+        "ai-find" => ("find_rule", text),
         "ai-summary" => (
             "summarize",
             "최근 대화의 핵심을 두 문장으로 요약해 주세요.".to_owned(),
@@ -521,6 +554,7 @@ fn tool(id: &str) {
         match task {
             "review_document" => "검토할 본문을 확인한 뒤 보내세요. AI 의견만 제공됩니다.",
             "proofread" => "다듬을 문장을 확인한 뒤 보내세요.",
+            "find_rule" => "예를 들어 ‘외부 보고는 몇 명이 해야 하지?’",
             "interpret_rules" => {
                 "상황과 핵심어를 적으세요. 예를 들어 ‘긴급 조치는 언제 승인받아야 하나요?’"
             }
@@ -595,6 +629,48 @@ fn source(index: &str) {
         hub::open_source(&row);
     }
 }
+pub(super) fn interpret(q: String) {
+    if PANEL.with_borrow(|p| p.sending) {
+        return;
+    }
+    if by("ai-dock").hidden() {
+        if by("ai-open").hidden() {
+            return;
+        }
+        open();
+    }
+    if !question().value().trim().is_empty() && question().value().trim() != q.trim() {
+        label("ai-status", "입력 중인 질문을 먼저 보내거나 비워 주세요.");
+        return;
+    }
+    if PANEL.with_borrow(|p| p.screen.fixed.is_some()) {
+        navigate(5, None);
+        if by("ai-dock").hidden() || PANEL.with_borrow(|p| p.screen.page != 5) {
+            return;
+        }
+    }
+    if !select("ai-room").value().is_empty() {
+        select("ai-room").set_value("");
+        PANEL.with_borrow_mut(|p| p.turns.clear());
+        history();
+        refresh();
+    }
+    question().set_value(q.trim());
+    tool("ai-interpret");
+}
+fn rule_view(ids: &str) {
+    let Some((i, j)) = ids.split_once('-') else {
+        return;
+    };
+    let Some((key, version)) = PANEL.with_borrow(|p| {
+        let reply = &p.turns.get(i.parse::<usize>().ok()?)?.1;
+        let row = reply["articles"].get(j.parse::<usize>().ok()?)?;
+        Some((row["key"].as_str()?.to_owned(), reply["edition"].as_u64()?))
+    }) else {
+        return;
+    };
+    rules::lookup::open(&key, Some(version));
+}
 pub(super) fn handle(id: &str) -> bool {
     if id == "ru-interpret" {
         if !by("ai-open").hidden() && !PANEL.with_borrow(|p| p.sending) {
@@ -659,6 +735,17 @@ pub(super) fn handle(id: &str) -> bool {
             update();
         }
         "ai-send" => send(),
+        _ if id.starts_with("ai-rule-view-") => rule_view(&id["ai-rule-view-".len()..]),
+        _ if id.starts_with("ai-rule-cloud-") => {
+            let q = PANEL.with_borrow(|p| {
+                p.turns
+                    .get(id["ai-rule-cloud-".len()..].parse::<usize>().ok()?)
+                    .map(|(q, _)| q.clone())
+            });
+            if let Some(q) = q {
+                interpret(q);
+            }
+        }
         _ if id.starts_with("ai-figure-") => figure(&id[10..]),
         _ if id.starts_with("ai-source-") => source(&id[10..]),
         _ => tool(id),
@@ -690,6 +777,14 @@ pub(super) fn keyboard(key: &KeyboardEvent) -> bool {
     true
 }
 pub(super) fn bind(doc: &web_sys::Document) {
+    listen(doc, "input", |e| {
+        if target(&e).is_some_and(|el| el.id() == "ai-question")
+            && !by("ai-dock").hidden()
+            && PANEL.with_borrow(|p| p.screen.term.is_some())
+        {
+            update();
+        }
+    });
     listen(doc, "change", |e| {
         let Some(el) = target(&e) else {
             return;

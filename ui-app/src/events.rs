@@ -51,6 +51,7 @@ fn render(view: &View, reset: bool) {
         view.page == 2 && view.tab == 0 && !view.account.demo(),
     );
     if reset {
+        rules::lookup::reset();
         chat::clear();
         by("nav").set_inner_html(&view.nav());
         label("page-title", MENU[view.page].1);
@@ -778,6 +779,17 @@ fn keyboard(e: Event) {
     if by("rail").hidden() || key.is_composing() {
         return;
     }
+    if key.key() == "Enter"
+        && document()
+            .active_element()
+            .is_some_and(|el| el.id() == "ru-ask")
+    {
+        if !key.repeat() {
+            action("ru-find");
+        }
+        key.prevent_default();
+        return;
+    }
     if assistant::keyboard(key) || chat::keyboard(key) {
         return;
     }
@@ -837,6 +849,9 @@ pub fn bind() {
     listen(&doc, "input", |e| {
         if target(&e).is_some_and(|t| t.id() == "ru-q") {
             rules::search();
+        }
+        if target(&e).is_some_and(|t| t.id() == "ru-ask") {
+            rules::lookup::changed();
         }
         if target(&e).is_some_and(|t| t.id() == "hb-link") {
             hub::search(true);

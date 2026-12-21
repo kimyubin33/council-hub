@@ -293,3 +293,73 @@ async fn ocr_rejects_incorrect_fields_before_emitting_any_text() -> ResultTest {
     assert_eq!(requests[1]["format"]["type"], "object");
     Ok(())
 }
+
+#[tokio::test]
+async fn rule_lookup_filters_the_prompt_and_withholds_bad_fragments() -> ResultTest {
+    use core_types::rules::{DRAFT, parse};
+    let book = parse(DRAFT)?;
+    let q = "규율에서 외부 보고는 몇 명이 해야 하지?";
+    assert!(lookup::request(&book, "세칙 제999조").is_err());
+    assert!(lookup::request(&book, "이 경우도 긴급 조치에 해당하나요?").is_err());
+    let valid = json!({"key":"bylaw-19","summary":"공식 보고는 2명이 함께 합니다."});
+    for answer in [
+        valid.clone(),
+        json!({"key":"bylaw-29","summary":"다른 조항"}),
+        json!({"key":"bylaw-99","summary":"가짜 조항"}),
+        json!({"key":"charter-19","summary":"다른 편"}),
+        json!({"key":"none","summary":"임의의 답변"}),
+        json!({"key":"bylaw-19","summary":"3명이 함께 합니다."}),
+        json!({"key":"bylaw-19","summary":"제 77 조에서 허용"}),
+        json!({"key":"bylaw-19","summary":"500원"}),
+        json!({"key":"bylaw-19","summary":"첫 줄\n둘째 줄"}),
+        json!({"key":"bylaw-19","summary":"맞습니다.","body":"대체 원문"}),
+    ] {
+        let mut rows = READY.to_vec();
+        let mut end: Value = serde_json::from_str(END)?;
+        let output = answer.to_string();
+        end["message"]["content"] = json!(&output[1..]);
+        let chat = format!(
+            "{}\n{}",
+            json!({"model":"gemma4:e4b","done":false,"message":{"role":"assistant","content":"{"}}),
+            end
+        );
+        rows.push(("chat", &chat));
+        let (model, handle) = mock(&rows).await?;
+        let mut stream = model.stream(lookup::request(&book, q)?).await?;
+        if answer == valid {
+            let Some(Ok(Event::Text(t))) = stream.next().await else {
+                return Err("missing selection".into());
+            };
+            assert_eq!(serde_json::from_str::<Value>(&t)?, valid);
+            assert!(matches!(
+                stream.next().await,
+                Some(Ok(Event::Finished(Usage {
+                    cost: Money::ZERO,
+                    ..
+                })))
+            ));
+        } else {
+            assert!(
+                matches!(stream.next().await, Some(Err(Error::InvalidResponse))),
+                "{answer}"
+            );
+        }
+        assert!(stream.next().await.is_none());
+        let requests = handle.await??;
+        let actual = &requests[1];
+        let prompt: Value =
+            serde_json::from_str(actual["messages"][1]["content"].as_str().ok_or("prompt")?)?;
+        let articles = prompt["articles"].as_array().ok_or("articles")?;
+        assert!((1..=5).contains(&articles.len()));
+        assert!(articles.iter().any(|a| a["key"] == "bylaw-19"));
+        assert!(articles.iter().all(|a| a["key"] != "bylaw-29"));
+        assert_eq!(prompt["question"], q);
+        assert_eq!(
+            actual["format"]["properties"]["key"]["enum"]
+                .as_array()
+                .map(Vec::len),
+            Some(articles.len() + 1)
+        );
+    }
+    Ok(())
+}

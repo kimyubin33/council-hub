@@ -1413,3 +1413,28 @@ button.hb-line,.hb-link {width:100%;border:none;box-shadow:none;background:none;
 .mt-dialog .mt-ai-controls select {margin:0;min-width:0;flex:1}
 #mt-ai-fill,#mt-ai-ask {background:#d2e6ff;color:#101926}
 
+/* Rule lookup and original text */
+.ru-lookup {border:1px solid #97beee3b;background:#85b5e910;border-radius:18px;padding:16px 18px;margin:0 0 16px;overflow-wrap:anywhere}
+.ru-ask-line {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ru-ask-line label,.ru-matches b {font-size:14px;font-weight:700;color:var(--accent)}
+.ru-ask-line input {flex:1 1 220px;min-width:0;width:100%;font:inherit;font-size:14px;color:var(--text);padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#11182769}
+.ru-ask-line button,.ru-matches button {font-size:13px;padding:7px 12px;height:auto;min-height:32px;white-space:normal}
+.ru-lookup small,.ru-matches small {display:block;color:var(--muted);font-size:12px;line-height:1.6;margin-top:8px}
+#ru-answer:not(:empty) {border-top:1px solid var(--line);padding-top:14px;margin-top:12px;user-select:text}
+.ru-matches {min-width:0;overflow-wrap:anywhere}
+.ru-matches p {font-size:14px;line-height:1.7;margin:7px 0}
+.ru-matches .ru-one {font-weight:600;font-size:15px}
+.ru-matches details {background:#0b121e44;padding:12px 14px;border-radius:14px;border:1px solid var(--line);margin:12px 0 0}
+.ru-matches details summary,.ai-answer .ru-matches details summary {cursor:pointer;color:var(--accent);font-size:14px;line-height:1.65;font-weight:600}
+.ru-matches summary small {display:inline;margin:0 9px 0 0;font-weight:400}
+.ru-matches .ai-original-rule {font-size:14px;line-height:1.8;color:var(--text)}
+.ru-matches details button,.ai-answer .ru-matches details button {margin:10px 0 0;color:var(--accent);font-size:12px;text-align:center}
+.ai-answer .ru-matches .ai-original-rule {font-size:13px}
+.ai-answer .ru-matches details {padding:10px 12px}
+#ai-history article {scroll-margin-top:6px}
+@container (max-width:520px) {
+  .ru-ask-line label {width:100%}
+  .ru-ask-line input {flex-basis:140px}
+  .ru-lookup {padding:12px}
+}
+

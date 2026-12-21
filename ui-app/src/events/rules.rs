@@ -2,6 +2,7 @@ use super::*;
 use crate::{rules as ui, view::plain};
 use core_types::rules::{LIMIT, parse};
 use wasm_bindgen_futures::JsFuture;
+pub(super) mod lookup;
 thread_local! {
     static FORM:RefCell<Value>=const{RefCell::new(Value::Null)};
 }
@@ -143,6 +144,13 @@ pub(super) fn handle(id: &str) -> bool {
         return false;
     };
     match op {
+        "find" => lookup::find(),
+        "find-stop" => {
+            lookup::changed();
+            label("ru-answer", "질문을 중단했습니다.");
+        }
+        "find-cloud" => assistant::interpret(input("ru-ask").value()),
+        _ if op.starts_with("see-") => lookup::open(&op[4..], None),
         "export" => {
             let d = current();
             let name = if ui::edition(&d) == 0 {

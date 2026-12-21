@@ -73,7 +73,7 @@ pub fn shell(
     <button id="ai-quick" class="la-desktop" aria-pressed="false">빠른 답 · 자체 AI</button></div></div>
     <div id="ai-meter"></div><div id="ai-history" role="log" aria-label="이 화면의 대화"></div>
     <div id="ai-bottom"><div class="ai-links">{}{personal}</div>
-    <div id="ai-tools">{tools}<button id="ai-cancel-tool" hidden>선택 해제</button></div>
+    <div id="ai-tools">{tools}<button id="ai-find">규율 찾기</button><button id="ai-cancel-tool" hidden>선택 해제</button></div>
     <div id="ai-route"></div><div id="ai-status" role="status"></div>
     <div class="ai-compose"><textarea id="ai-question" aria-label="질문" rows="2" maxlength="650" placeholder="질문을 입력하세요" ></textarea>
     <button id="ai-send" class="primary" title="Ctrl+Enter로 보내기">보내기</button>
@@ -171,6 +171,13 @@ fn content(index: usize, r: &Value) -> Option<String> {
 }
 
 pub fn message(index: usize, q: &str, reply: &Value) -> String {
+    if reply["lookup"] == true {
+        return format!(
+            r#"<article><div class="ai-me">{}</div><div class="ai-answer">{}</div></article>"#,
+            plain(q),
+            crate::rules::lookup::render(reply, Some(index))
+        );
+    }
     let provider = name(raw(&reply["provider"]));
     let mut s = format!(
         r#"<article><div class="ai-me">{}</div><div class="ai-answer"><b>{provider} · {}</b>{}"#,

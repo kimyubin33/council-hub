@@ -8,6 +8,8 @@ alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](up
 
 ## 5단계 AI
 
+5-8에서 [자체 AI 규율 찾기](ai-rule-finder.md)를 추가했다. [규율 질문 칸](screenshots/ai-rule-finder.png)과 [AI 도우미](screenshots/ai-rule-panel.png)에서 조항을 찾고 해당 장으로 이동할 수 있다. 후보 밖의 번호와 판 변경, 잘못된 수치, 요청 중단, 클라우드 한도 소진, 모델이 없는 환경을 확인했다. Windows 데스크톱 일반 테스트 45개, 화면 테스트 63개, Ollama 연동 모듈 테스트 12개, 임시 PostgreSQL 통합 테스트 93개가 통과했다. Windows 앱 실행과 WebView2 구동을 확인했다. 이번 규율 선택과 요약은 모의 응답으로 검증했고 실제 Gemma 4의 요약 품질은 추가 확인이 필요하다.
+
 5-7에서 [회의록 초안과 규정 해석](ai-guidance.md)을 추가했다. [진행자 미리보기](screenshots/ai-minutes.png)에서 안건별 빈칸만 채우고 필요한 할 일을 고른다. [근거 조항 보기](screenshots/ai-rules.png)는 의결 전 초안과 시행판을 구분한다. 공식 회칙·재정 규정·학교 지침은 수령 후 학생회별 서버 폴더에 등록한다. Windows 데스크톱 일반 테스트 44개, 화면 테스트 61개, 임시 PostgreSQL 통합 테스트 93개가 통과했다. 모의 응답으로 게시 전 권한과 입력 보존, 개인별 표결 선택 제외, 없는 조항과 잘못된 인용 차단을 확인했다. 외부 모델 호출과 실제 자료 전송은 하지 않았다.
 
 5-6에서 [AI 답변 금액 대조](ai-amounts.md)를 추가했다. [회계 화면 예시](screenshots/ai-amounts.png)에서 확인한 금액을 눌러 최신 원본을 볼 수 있다. Windows 데스크톱 일반 테스트 43개, 화면 테스트 59개, 임시 PostgreSQL 18 통합 테스트 91개가 통과했다. 모의 응답에 1원 차이를 섞어 전체 답변 차단과 사용량 반영을 확인했다. 예산 열람권, 역분개 부호, 답변 표시 전 원본 변경, 최신 값 조회도 검사했다. 실제 모델을 호출하거나 실사용 자료를 전송하지 않았다.
@@ -278,6 +280,6 @@ Windows에서 전체 화면이 활성화되면 미리보기가 보류되는 것�
 - [x] 로컬 비밀값 검사 통과.
 - [ ] GitHub push 후 세 OS의 fmt·clippy·test 검사 통과.
 
-Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 구현 항목은 5-8 자체 AI의 규율 조항 찾기와 한 줄 요약이다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
+Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 구현 항목은 6-1 Android 빌드 구성과 자체 AI 제외 확인이다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
 
 이 PC의 PATH에서 Git 경로 앞에 닫히지 않은 따옴표가 있어 Rust 검사 프로세스가 Git을 찾지 못했다. 현재 프로세스에서 Git 경로를 맨 앞에 두면 직접 실행이 가능하다. 시스템 설정은 유지하고 [Windows 검사 스크립트](../scripts/check.ps1)로 프로젝트 파일 목록을 전달해 전체 검사를 실행했다.
