@@ -11,7 +11,10 @@ use std::{
 
 fn main() -> Result<(), Box<dyn Error>> {
     match env::args().nth(1).as_deref() {
-        Some("ui") => ui::build(env::args().any(|a| a == "--dev")),
+        Some("ui") => ui::build(
+            env::args().any(|a| a == "--dev"),
+            env::args().any(|a| a == "--mobile"),
+        ),
         Some("desktop") => ui::desktop(env::args().any(|a| a == "--build-only")),
         Some("secrets") => check_secrets(),
         Some("check") => {
@@ -44,7 +47,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             check_secrets()
         }
         None | Some("help") | Some("--help") => {
-            println!("cargo xtask ui [--dev]  Generate the self-contained Wasm frontend in dist/");
+            println!(
+                "cargo xtask ui [--dev] [--mobile]  Generate the self-contained Wasm frontend"
+            );
             println!("cargo xtask desktop [--build-only]  Build the frontend and desktop app");
             println!("cargo xtask check    Run formatting, lint, build, tests and secret checks");
             println!("cargo xtask secrets  Check Git-visible project files for common secrets");

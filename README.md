@@ -230,7 +230,8 @@ Windows에서는 Microsoft C++ Build Tools의 **C++를 사용한 데스크톱 �
 | `crates/client-core` | 통신·동기화·캐시 / 빈 crate |
 | [`ui-app`](ui-app/src) | Rust/Wasm 화면 동작, 체험 모드, 임기별 방 목록과 공식 기록 조회, 화면 요소 ID 검사 |
 | [`ui`](ui/app) | HTML·CSS·SVG 화면 자산 |
-| [`apps/desktop`](apps/desktop/README.md) | Tauri 2 창과 시험 서버 인증. 모바일은 위치만 준비 |
+| [`apps/desktop`](apps/desktop/README.md) | Tauri 2 창과 시험 서버 인증 |
+| [`apps/mobile`](apps/mobile/README.md) | Android 디버그 APK 빌드와 자체 AI 제외 검사 |
 | `xtask` | Wasm 생성, 데스크톱 빌드와 실행, 개발 검사 |
 | `docs` | 화면 시안·권한표·서버 설계·자료 수집·결정 기록 |
 

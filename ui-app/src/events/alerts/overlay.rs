@@ -8,7 +8,7 @@ thread_local! {
 }
 
 pub(in crate::events) fn sync() {
-    if !api::desktop() {
+    if cfg!(feature = "mobile") || !api::desktop() {
         return;
     }
     let revision = REVISION.get().wrapping_add(1);
@@ -72,6 +72,9 @@ pub(in crate::events) fn sync() {
     });
 }
 pub(in crate::events) fn preview() {
+    if cfg!(feature = "mobile") {
+        return;
+    }
     let read = |id: &str, default| {
         if document().get_element_by_id(id).is_some() {
             input(id).checked()

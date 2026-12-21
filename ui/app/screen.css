@@ -64,6 +64,7 @@ button.text-button:hover,button.icon:hover {border-color:transparent}
   mix-blend-mode:soft-light;opacity:.055;z-index:-1
 }
 #shell.maximized {border-radius:0;border-color:transparent}
+#shell.mobile {border:0;border-radius:0}
 #shell.maximized #resize {display:none}
 #resize {position:absolute;bottom:0;right:0;width:26px;height:26px;padding:0 5px 5px 0;cursor:nwse-resize;color:var(--faint);z-index:6}
 #resize svg {width:14px;height:14px}
@@ -1279,6 +1280,7 @@ button.hb-line,.hb-link {width:100%;border:none;box-shadow:none;background:none;
 .hb-dialog input[type=checkbox] {width:16px;height:16px;accent-color:#afd4ff;vertical-align:middle;margin:0 auto}
 .hb-times {flex-wrap:wrap}
 #shell:not(.local-ai) .la-desktop,#shell.local-ai .la-unavailable {display:none}
+#shell.mobile :is(#nt-preview,#ai-summary,#ai-proof,#ru-import,.ru-actions button[id^="ru-edit-"]) {display:none}
 .la-launch {display:flex;justify-content:center;margin:0 auto 16px}
 .la-box {border:1px solid var(--line);border-radius:14px;padding:16px;margin:15px 0;background:var(--glass);box-shadow:var(--rim)}
 .la-box p {margin:10px 0;line-height:1.6}

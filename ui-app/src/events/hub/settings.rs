@@ -30,19 +30,29 @@ fn flags(p: &Value) -> String {
         }
     }
     html += "</div>";
+    // Preserve the desktop preference when saving other notification settings.
+    let ai = if cfg!(feature = "mobile") {
+        format!(
+            r#"<input hidden type="checkbox" id="hb-ai" {}>"#,
+            checked(p["local_ai"] == true)
+        )
+    } else {
+        format!(
+            r#"<div class="la-desktop"><div class="hb-times"><label><input type="checkbox" id="hb-ai" {}> 자체 AI 사용</label><button id="la-expand">이 PC의 모델 설정</button></div>
+    <small>사용 여부는 설정 저장을 누르면 계정에 적용됩니다. 모델 선택은 이 PC에만 저장됩니다.</small><div id="la-host"></div></div>"#,
+            checked(p["local_ai"] == true)
+        )
+    };
     html + &format!(
         r#"<small>방해 금지 중에는 알림을 모아 두고, 종료 후 결재 요청과 대행을 먼저 표시합니다. 모바일 푸시는 준비 중입니다.</small>
     <div class="hb-times"><label><input type="checkbox" id="hb-quiet" {}> 방해 금지</label><input type="time" aria-label="시작" id="hb-begin" value="{}"> – <input type="time" aria-label="종료" id="hb-end" value="{}"> 한국 시간</div>
     <div class="hb-times"><label><input type="checkbox" id="hb-mascot" {}> 알림 캐릭터</label><label><input type="checkbox" id="hb-reduced" {}> 동작 줄이기</label><button id="nt-preview">알림 미리보기</button></div>
-    <small id="nt-note" role="status"></small>
-    <div class="la-desktop"><div class="hb-times"><label><input type="checkbox" id="hb-ai" {}> 자체 AI 사용</label><button id="la-expand">이 PC의 모델 설정</button></div>
-    <small>사용 여부는 설정 저장을 누르면 계정에 적용됩니다. 모델 선택은 이 PC에만 저장됩니다.</small><div id="la-host"></div></div>"#,
+    <small id="nt-note" role="status"></small>{ai}"#,
         checked(p["quiet"].is_array()),
         clock(&p["quiet"][0], 1320),
         clock(&p["quiet"][1], 480),
         checked(p["mascot"] == true),
-        checked(p["reduced"] == true),
-        checked(p["local_ai"] == true)
+        checked(p["reduced"] == true)
     )
 }
 fn render(v: &Value) {

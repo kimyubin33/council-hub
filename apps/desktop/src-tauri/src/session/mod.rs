@@ -1,5 +1,5 @@
-//! Only short-lived UI state crosses the WebView boundary. The bearer token and
-//! second-factor challenge remain here and are never persisted to disk.
+//! Both Tauri hosts keep the bearer token and second-factor challenge here.
+//! Neither crosses the WebView boundary or persists to disk.
 pub mod assistant;
 pub mod calendar;
 pub mod chat;
@@ -14,7 +14,7 @@ use core_types::{
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{env, time::Duration};
+use std::time::Duration;
 use tokio::sync::Mutex;
 
 struct Server {
@@ -55,8 +55,21 @@ fn origin(raw: &str) -> Option<String> {
 
 impl Server {
     fn from_env() -> Option<Self> {
-        let org = env::var("COUNCIL_ORG_ID").ok()?.parse().ok()?;
-        let root = origin(&env::var("COUNCIL_SERVER_URL").ok()?)?;
+        #[cfg(not(target_os = "android"))]
+        let (org, url) = (
+            std::env::var("COUNCIL_ORG_ID").ok()?,
+            std::env::var("COUNCIL_SERVER_URL").ok()?,
+        );
+        #[cfg(target_os = "android")]
+        let (org, url) = (
+            option_env!("COUNCIL_ANDROID_ORG_ID")?.to_owned(),
+            option_env!("COUNCIL_ANDROID_SERVER_URL")?.to_owned(),
+        );
+        let org = org.parse().ok()?;
+        let root = origin(&url)?;
+        if cfg!(target_os = "android") && !root.starts_with("https://") {
+            return None;
+        }
         let http = Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
@@ -369,6 +382,23 @@ impl DocumentCall {
     ) -> Result<RequestBuilder, &'static str> {
         use Operation::*;
         use reqwest::Method;
+        if cfg!(target_os = "android")
+            && matches!(
+                self.action,
+                OpenLedger
+                    | CloseMonth
+                    | Bank
+                    | BankDetail
+                    | ImportBank
+                    | MatchBank
+                    | Reverse
+                    | Propose
+                    | ProposeBudget
+                    | Approve
+            )
+        {
+            return Err("이 작업은 데스크톱에서 진행하세요.");
+        }
         if self.evidence.is_some() != matches!(self.action, Evidence) {
             return Err(BAD_DATA);
         }

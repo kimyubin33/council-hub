@@ -1,0 +1,23 @@
+{
+  "productName": "학생회 업무실",
+  "version": "0.1.0-alpha.2",
+  "identifier": "org.council.workroom",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main",
+      "title": "학생회 업무실",
+      "backgroundColor": "#171817"
+    }],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; frame-src blob:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'"
+    }
+  },
+  "bundle": {
+    "icon": ["../../desktop/src-tauri/icons/icon.png"],
+    "android": { "minSdkVersion": 26 }
+  }
+}

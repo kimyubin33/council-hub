@@ -66,6 +66,11 @@ pub enum HubCall {
 impl HubCall {
     fn build(&self, s: &Server, token: &str, term: TermId) -> Result<RequestBuilder, &'static str> {
         use HubCall::*;
+        if cfg!(target_os = "android")
+            && matches!(self, Invite { .. } | Authorize { .. } | RuleAction { .. })
+        {
+            return Err("이 작업은 데스크톱에서 진행하세요.");
+        }
         let (method, path) = match self {
             Home => (Method::GET, "hub".to_owned()),
             Ack{..}=>(Method::PUT,"hub/read".to_owned()),

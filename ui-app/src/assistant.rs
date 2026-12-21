@@ -8,6 +8,7 @@ pub fn name(provider: &str) -> &'static str {
         "openai" => "ChatGPT",
         "anthropic" => "Claude",
         "google" => "Gemini",
+        #[cfg(not(feature = "mobile"))]
         "ollama" => "자체 AI",
         _ => "AI",
     }
@@ -45,6 +46,9 @@ pub fn shell(
         )
     };
     let tools = match page {
+        1 if cfg!(feature = "mobile") => r#"<button id="ai-review">사전 점검</button>"#,
+        7 if cfg!(feature = "mobile") => r#"<button id="ai-review">본문 검토</button>"#,
+        5 if cfg!(feature = "mobile") => r#"<button id="ai-interpret">규정 해석</button>"#,
         1 => {
             r#"<button id="ai-review">사전 점검</button><button id="ai-proof">문장 다듬기</button>"#
         }
@@ -52,7 +56,9 @@ pub fn shell(
             r#"<button id="ai-review">본문 검토</button><button id="ai-proof">문장 다듬기</button>"#
         }
         4 => r#"<button id="ai-budget">이 항목 설명</button>"#,
-        2 if tab == 0 => r#"<button id="ai-summary">대화 요약</button>"#,
+        2 if tab == 0 && !cfg!(feature = "mobile") => {
+            r#"<button id="ai-summary">대화 요약</button>"#
+        }
         5 => {
             r#"<button id="ai-summary">대화 요약</button><button id="ai-proof">문장 다듬기</button><button id="ai-interpret">규정 해석</button>"#
         }
@@ -64,13 +70,22 @@ pub fn shell(
     } else {
         r#"<button id="hb-personal">내 설정</button>"#
     };
+    #[cfg(feature = "mobile")]
+    let setup = "";
+    #[cfg(not(feature = "mobile"))]
+    let setup = crate::local_ai::OPEN;
+    let quick = if cfg!(feature = "mobile") {
+        ""
+    } else {
+        r#"<button id="ai-quick" class="la-desktop" aria-pressed="false">빠른 답 · 자체 AI</button>"#
+    };
     let mut html = format!(
         r#"<section class="glass ai-card">
     <header><h2>{} AI 도우미</h2><button id="ai-clear">대화 지우기</button><button id="ai-refresh" class="icon" aria-label="사용량과 모델 새로고침" title="새로고침">{}</button>{close}</header>
     <div class="ai-notice">AI 의견은 참고용입니다. 승인과 금액은 사람이 확인합니다.</div>
     <div class="ai-options"><select id="ai-room" aria-label="참고할 방" {}>{options}</select>
     <div class="ai-row"><select id="ai-provider" aria-label="클라우드 모델"><option value="">모델 확인 중</option></select>
-    <button id="ai-quick" class="la-desktop" aria-pressed="false">빠른 답 · 자체 AI</button></div></div>
+    {quick}</div></div>
     <div id="ai-meter"></div><div id="ai-history" role="log" aria-label="이 화면의 대화"></div>
     <div id="ai-bottom"><div class="ai-links">{}{personal}</div>
     <div id="ai-tools">{tools}<button id="ai-find">규율 찾기</button><button id="ai-cancel-tool" hidden>선택 해제</button></div>
@@ -81,7 +96,7 @@ pub fn shell(
         icon("ai"),
         icon("refresh"),
         if page == 2 || demo { "disabled" } else { "" },
-        crate::local_ai::OPEN
+        setup
     );
     if demo {
         html = html
@@ -270,10 +285,20 @@ mod tests {
         let room = shell(2, 0, &[("one".into(), "<기획>".into())], Some("one"), false);
         assert!(
             room.contains("selected>&lt;기획&gt;")
-                && room.contains("ai-summary")
+                && room.contains("ai-summary") != cfg!(feature = "mobile")
                 && !room.contains("ai-review")
         );
-        assert!(shell(1, 0, &[], None, false).contains("ai-proof"));
+        assert_ne!(
+            shell(1, 0, &[], None, false).contains("ai-proof"),
+            cfg!(feature = "mobile")
+        );
+        if cfg!(feature = "mobile") {
+            let panel = shell(5, 0, &[], None, false);
+            assert!(panel.contains("ai-find") && panel.contains("ai-interpret"));
+            for id in ["ai-quick", "ai-summary", "ai-proof", "la-expand", "la-open"] {
+                assert!(!panel.contains(id));
+            }
+        }
         assert!(shell(4, 0, &[], None, false).contains("ai-budget"));
         assert!(shell(5, 0, &[], None, true).contains("로그인 후"));
     }

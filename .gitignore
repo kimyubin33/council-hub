@@ -1,6 +1,8 @@
 /target/
 /dist/
 /apps/desktop/src-tauri/target/
+/apps/mobile/src-tauri/target/
+/apps/mobile/dist/
 **/node_modules/
 **/gen/
 **/.env

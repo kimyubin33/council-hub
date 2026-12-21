@@ -64,7 +64,7 @@ cargo test --locked -p db --test foundation journal:: -- --ignored --test-thread
 
 제출·예약·기장 감사 이력이 각각 1건인지 확인한다. 금액이 다른 요청이 같은 키로 경쟁하면 하나만 성공한다. 다른 부서의 부장이나 로그아웃한 세션은 이전 응답을 가져올 수 없다. 시험용 스키마에서 응답 저장을 강제로 실패시켜 서류·지출·감사 기록도 함께 취소되는지 확인한다.
 
-[데스크톱 검사](../apps/desktop/src-tauri/src/session.rs)에서 지출 제출, 승인, 장부 확정 요청을 두 번 구성해 헤더의 키가 하나이며 첫 요청과 재전송의 키·본문·주소가 모두 같은지 대조한다.
+[데스크톱 검사](../apps/desktop/src-tauri/src/session/mod.rs)에서 지출 제출, 승인, 장부 확정 요청을 두 번 구성해 헤더의 키가 하나이며 첫 요청과 재전송의 키·본문·주소가 모두 같은지 대조한다.
 
 개발 전용 PostgreSQL 18에 `TEST_DATABASE_URL`을 지정한 뒤 다음 명령으로 검사한다.
 

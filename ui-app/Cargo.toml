@@ -7,6 +7,9 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+mobile = []
+
 [dependencies]
 core-types.workspace = true
 core-accounting = { path = "../crates/core-accounting" }

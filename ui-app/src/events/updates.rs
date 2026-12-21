@@ -21,7 +21,11 @@ pub(super) fn help() {
     } else if !version.is_empty() {
         html += &format!("<p>현재 버전 {version}</p>");
     }
-    html += r#"<p>가입은 초대 링크로 진행합니다. 체험 모드에서는 가상 계정으로 화면을 둘러볼 수 있습니다.</p><p>시험 서버를 사용하려면 실행 전에 COUNCIL_SERVER_URL과 COUNCIL_ORG_ID를 설정하세요.</p><hr><p>Ctrl / ⌘ + 1~7　주 메뉴 이동</p><p>Ctrl / ⌘ + K　검색</p><p>Ctrl / ⌘ + /　패널 전환</p><p>Esc　창 안의 상세 화면 닫기</p>"#;
+    if cfg!(feature = "mobile") {
+        html += "<p>Android 개발판입니다. 체험 모드에서는 가상 계정으로 화면을 둘러볼 수 있습니다.</p><p>학생회 서버에 연결하려면 해당 학생회용으로 설정된 앱과 초대받은 계정이 필요합니다.</p><p>규율은 원문으로 검색할 수 있습니다. 기기 인증이 필요한 결재 승인은 데스크톱에서 진행하세요.</p>";
+    } else {
+        html += r#"<p>가입은 초대 링크로 진행합니다. 체험 모드에서는 가상 계정으로 화면을 둘러볼 수 있습니다.</p><p>시험 서버를 사용하려면 실행 전에 COUNCIL_SERVER_URL과 COUNCIL_ORG_ID를 설정하세요.</p><hr><p>Ctrl / ⌘ + 1~7　주 메뉴 이동</p><p>Ctrl / ⌘ + K　검색</p><p>Ctrl / ⌘ + /　패널 전환</p><p>Esc　창 안의 상세 화면 닫기</p>"#;
+    }
     popup("도움말", html);
     if ENABLED.get() {
         refresh(false);

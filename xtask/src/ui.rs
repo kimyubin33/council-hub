@@ -18,9 +18,9 @@ fn cargo() -> Command {
     command
 }
 
-pub fn build(dev: bool) -> Result<(), Box<dyn Error>> {
+pub fn build(dev: bool, mobile: bool) -> Result<(), Box<dyn Error>> {
     let root = project();
-    let output = root.join("dist");
+    let output = root.join(if mobile { "apps/mobile/dist" } else { "dist" });
     let profile = if dev { "debug" } else { "release" };
     let mut build = cargo();
     build
@@ -29,6 +29,9 @@ pub fn build(dev: bool) -> Result<(), Box<dyn Error>> {
         ])
         .env("CARGO_PROFILE_RELEASE_STRIP", "false")
         .env("CARGO_TARGET_DIR", root.join("target"));
+    if mobile {
+        build.args(["--features", "mobile"]);
+    }
     if !dev {
         build.arg("--release");
     }
@@ -52,8 +55,10 @@ pub fn build(dev: bool) -> Result<(), Box<dyn Error>> {
     for asset in ["index.html", "screen.css", "ink.svg", "landscape.svg"] {
         fs::copy(root.join("ui/app").join(asset), output.join(asset))?;
     }
-    for asset in ["notifier.html", "notifier.css", "body.svg", "arm.svg"] {
-        fs::copy(root.join("ui/notifier").join(asset), output.join(asset))?;
+    if !mobile {
+        for asset in ["notifier.html", "notifier.css", "body.svg", "arm.svg"] {
+            fs::copy(root.join("ui/notifier").join(asset), output.join(asset))?;
+        }
     }
     fs::copy(
         root.join("docs/design/ridges.svg"),
@@ -63,12 +68,12 @@ pub fn build(dev: bool) -> Result<(), Box<dyn Error>> {
         root.join("apps/desktop/src-tauri/icons/icon.png"),
         output.join("icon.png"),
     )?;
-    println!("Built dist/index.html ({profile})");
+    println!("Built {} ({profile})", output.join("index.html").display());
     Ok(())
 }
 
 pub fn desktop(build_only: bool) -> Result<(), Box<dyn Error>> {
-    build(true)?;
+    build(true, false)?;
     let action = if build_only { "build" } else { "run" };
     let status = cargo()
         .args([

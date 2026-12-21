@@ -34,7 +34,8 @@ pub(in crate::events) async fn ask(
 ) -> Result<Value, String> {
     let d = current();
     let results = answer(&d, q, None)?;
-    if !allow_model
+    if cfg!(feature = "mobile")
+        || !allow_model
         || !by("shell").class_list().contains("local-ai")
         || connection::offline()
         || search::needs_interpretation(q)

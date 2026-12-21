@@ -6,6 +6,12 @@
 
 alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](updates.md)를 지원한다. 시작할 때와 실행 중 6시간마다 확인하고 다음 실행 때 설치한다. Windows 설치 파일과 버전에 대한 서명 검증, 손상된 캐시 거부, 도움말 상태 표시를 시험했다. 정식 버전 간 실제 업그레이드, macOS·Android 배포, 서버의 최소 지원 버전 적용과 새 PC 로그인 검증은 남아 있다.
 
+## 6단계 모바일
+
+6-1에서 [Android 개발판 빌드](../apps/mobile/README.md)를 구성했다. ARM64 디버그 APK의 서명과 앱 식별자를 검증하고, 의존성 목록과 화면 파일, APK 안의 네이티브 라이브러리에서 자체 AI가 제외됐는지 검사했다. Android API 37 에뮬레이터에 설치해 [한국어 로그인 화면](screenshots/android-login.png)과 도움말을 확인했다. 모바일 화면 테스트 62개, 데스크톱 화면 테스트 63개, Windows 데스크톱 일반 테스트 45개가 통과했다.
+
+이번 APK는 서버 설정 없이 만들었으므로 가상 계정으로만 체험할 수 있다. 실제 기기와 시험 서버를 이용한 로그인 검증은 남아 있다. 생체 인증을 연결하기 전까지 결재 승인은 데스크톱에서 진행한다.
+
 ## 5단계 AI
 
 5-8에서 [자체 AI 규율 찾기](ai-rule-finder.md)를 추가했다. [규율 질문 칸](screenshots/ai-rule-finder.png)과 [AI 도우미](screenshots/ai-rule-panel.png)에서 조항을 찾고 해당 장으로 이동할 수 있다. 후보 밖의 번호와 판 변경, 잘못된 수치, 요청 중단, 클라우드 한도 소진, 모델이 없는 환경을 확인했다. Windows 데스크톱 일반 테스트 45개, 화면 테스트 63개, Ollama 연동 모듈 테스트 12개, 임시 PostgreSQL 통합 테스트 93개가 통과했다. Windows 앱 실행과 WebView2 구동을 확인했다. 이번 규율 선택과 요약은 모의 응답으로 검증했고 실제 Gemma 4의 요약 품질은 추가 확인이 필요하다.
@@ -118,7 +124,7 @@ alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](up
 | 1-4 인증 | [인증 API](../crates/server/src/auth/mod.rs)와 [DB 변경](../crates/db/migrations/0002_auth.sql) 구현. 초대·공동 승인·가입·로그인·TOTP·세션 폐기·잠금 통합 테스트 5개 통과 |
 | 1-5 권한 | [권한 규칙](../crates/core-types/src/access.rs)·[DB 변경](../crates/db/migrations/0003_access.sql)·[업무 API](../crates/server/src/auth/workspace/mod.rs) 구현. 역할별 테스트 3개와 PostgreSQL 통합 테스트 5개 통과 |
 | 1-6 앱 기본 화면 | [Tauri 2 창](../apps/desktop/src-tauri/src/main.rs), [Rust/Wasm 화면](../ui-app/src), [빌드 명령](../xtask/src/ui.rs) 구현. Windows 실행과 시험 계정 로그인 확인 |
-| 1-7 방 목록 연결 | [공용 타입](../crates/core-types/src/workspace.rs), [서버 조회](../apps/desktop/src-tauri/src/session.rs), [방·공식 기록 화면](../ui-app/src/live.rs), [요소 ID 중복 검사](../ui-app/src/tests.rs) 구현. Windows에서 역할별 표시를 확인 |
+| 1-7 방 목록 연결 | [공용 타입](../crates/core-types/src/workspace.rs), [서버 조회](../apps/desktop/src-tauri/src/session/mod.rs), [방·공식 기록 화면](../ui-app/src/live.rs), [요소 ID 중복 검사](../ui-app/src/tests.rs) 구현. Windows에서 역할별 표시를 확인 |
 | 1-8 시험 자료 생성 | [생성 명령](seed.md)과 [Windows 실행 스크립트](../scripts/try-seed.ps1) 구현. 10명 로그인, 부서 4개, 방 7개와 예시 자료 확인 |
 
 ### 시험 자료 검증
@@ -137,7 +143,7 @@ Windows에서 기획부장·총무부장·학회장으로 각각 [임시 실행]
 
 2-5에서는 Windows 실행 파일을 다시 빌드했다. 빌드한 Rust/Wasm 화면을 독립 브라우저에서 열고 시험용 통신 코드로 실제 Axum 서버와 임시 PostgreSQL에 연결했다. 1320×850에서 기획부장 작성·자동 저장 → 학회장 의견과 승인 → 부학회장 반려 → 수정본 제출 → 두 사람 승인과 통과를 확인했다. 홍보부장은 공식 기록에서 새 본문을 읽었고 기획부 방 이동 단추는 보이지 않았다. 1100×700에서는 미저장 이동 경고와 초안 재개, 학회장 제출 후 부학회장의 부서 교정, 새 담당 부장의 승인을 확인했다.
 
-두 시나리오에서 브라우저와 서버 사이의 시험용 연결은 네이티브 명령을 대신했다. [네이티브 코드](../apps/desktop/src-tauri/src/session.rs)의 11개 서류 작업은 별도로 요청 경로와 메서드, 임기와 인증 헤더, 저장 요청의 중복 방지 키를 검사했다. 이번 결재 흐름을 Windows WebView2 창에서 처음부터 끝까지 실행하는 검증은 남아 있다.
+두 시나리오에서 브라우저와 서버 사이의 시험용 연결은 네이티브 명령을 대신했다. [네이티브 코드](../apps/desktop/src-tauri/src/session/mod.rs)의 11개 서류 작업은 별도로 요청 경로와 메서드, 임기와 인증 헤더, 저장 요청의 중복 방지 키를 검사했다. 이번 결재 흐름을 Windows WebView2 창에서 처음부터 끝까지 실행하는 검증은 남아 있다.
 
 1-7에서는 PostgreSQL과 Axum 서버에 연결한 Windows 앱으로 가상 계정 12개를 확인했다. 부서 4개와 공통 방 3개가 있는 시험 임기에서 일반 부장에게 2개, 총무부장에게 4개, 학회장·부학회장·감사에게 7개, 관리자에게 0개의 방이 보였다. 기획부장이 기획부의 대화와 파일 이름을 읽고 홍보부의 공개 서류를 종류와 제목으로 검색해 본문을 열었다. 이때 홍보부는 방 목록에 없었고 서류에 ‘방 열기’도 표시되지 않았다.
 
@@ -280,6 +286,6 @@ Windows에서 전체 화면이 활성화되면 미리보기가 보류되는 것�
 - [x] 로컬 비밀값 검사 통과.
 - [ ] GitHub push 후 세 OS의 fmt·clippy·test 검사 통과.
 
-Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 구현 항목은 6-1 Android 빌드 구성과 자체 AI 제외 확인이다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
+Windows 시험판은 [Releases](https://github.com/kimyubin33/council-hub/releases)에서 배포한다. 1단계에는 Docker Compose 재검증과 macOS 앱 실행 확인이 남았다. 다음 구현 항목은 6-2 모바일 하단 탭과 홈·결재·대화·일정 화면 배치다. 규율 설정은 여섯 항목을 연동했고 나머지 부록 수치, 한시적 조정과 조항 신설·삭제는 후속 범위다.
 
 이 PC의 PATH에서 Git 경로 앞에 닫히지 않은 따옴표가 있어 Rust 검사 프로세스가 Git을 찾지 못했다. 현재 프로세스에서 Git 경로를 맨 앞에 두면 직접 실행이 가능하다. 시스템 설정은 유지하고 [Windows 검사 스크립트](../scripts/check.ps1)로 프로젝트 파일 목록을 전달해 전체 검사를 실행했다.

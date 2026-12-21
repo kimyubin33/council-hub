@@ -162,6 +162,7 @@ fn open() {
         );
         for id in [
             "ai-send",
+            #[cfg(not(feature = "mobile"))]
             "ai-quick",
             "ai-question",
             "ai-provider",
@@ -242,6 +243,9 @@ fn finding(p: &Panel) -> bool {
     p.tool == Some("find_rule") || (p.tool.is_none() && question().value().contains("규율"))
 }
 fn local(p: &Panel) -> bool {
+    if cfg!(feature = "mobile") {
+        return false;
+    }
     match p.tool {
         Some("summarize" | "proofread") => true,
         Some(_) => false,
@@ -254,7 +258,7 @@ fn update() {
         let is_local = find || local(p);
         let usage = &p.usage;
         let provider = select("ai-provider").value();
-        let allowed = usage["local_ai"] == true;
+        let allowed = !cfg!(feature="mobile") && usage["local_ai"] == true;
         let selected = !select("ai-room").value().is_empty();
         let limit = ["personal", "organisation"]
             .iter()
@@ -269,7 +273,7 @@ fn update() {
             }
         }else if usage.is_null() {
             ("모델과 사용 권한을 확인한 후 질문할 수 있습니다.", false)
-        } else if is_local {
+        } else if is_local && !cfg!(feature="mobile") {
             if !by("shell").class_list().contains("local-ai") {
                 ("이 앱에서는 자체 AI를 사용할 수 없습니다.", false)
             } else if !allowed {
@@ -288,6 +292,8 @@ fn update() {
             } else {
                 ("자체 AI가 이 PC에서 답합니다.", true)
             }
+        } else if provider.is_empty() && cfg!(feature="mobile") {
+            ("클라우드 모델을 사용할 수 없습니다.",false)
         } else if provider.is_empty() {
             (
                 "클라우드 모델을 사용할 수 없습니다. 자체 AI는 직접 선택할 수 있습니다.",
@@ -318,6 +324,7 @@ fn update() {
         visible("ai-stop", p.sending);
         visible("ai-send", !p.sending);
         visible("ai-cancel-tool", p.tool.is_some());
+        #[cfg(not(feature="mobile"))]
         attr(
             "ai-quick",
             "aria-pressed",
@@ -373,8 +380,9 @@ pub(in crate::events) fn refresh() {
         }
         match result {
             Ok(u) => {
-                let inspect =
-                    u["local_ai"] == true && by("shell").class_list().contains("local-ai");
+                let inspect = !cfg!(feature = "mobile")
+                    && u["local_ai"] == true
+                    && by("shell").class_list().contains("local-ai");
                 models(u);
                 label("ai-status", "");
                 update();
@@ -420,7 +428,7 @@ fn send() {
     let (task, provider) = PANEL.with_borrow_mut(|p| {
         p.sending = true;
         if finding(p) {
-            ("find_rule", "ollama".to_owned())
+            ("find_rule", String::new())
         } else if local(p) {
             (p.tool.unwrap_or("quick_answer"), "ollama".to_owned())
         } else {

@@ -10,6 +10,7 @@ mod expenses;
 mod files;
 mod hub;
 mod ledger;
+#[cfg(not(feature = "mobile"))]
 mod local_ai;
 mod opening;
 mod precheck;
@@ -615,7 +616,7 @@ fn search() {
 }
 
 fn window_action(action: &'static str) {
-    if !api::desktop() {
+    if cfg!(feature = "mobile") || !api::desktop() {
         return;
     }
     spawn_local(async move {
@@ -680,6 +681,7 @@ fn action(id: &str) {
     if precheck::handle(id) || assistant::handle(id) {
         return;
     }
+    #[cfg(not(feature = "mobile"))]
     if id.starts_with("la-") {
         local_ai::action(id);
         return;
@@ -889,28 +891,35 @@ pub fn bind() {
     if !api::desktop() {
         return;
     }
-    visible("window-buttons", true);
-    alerts::overlay::bind();
-    visible("resize", true);
-    for (id, cmd) in [("drag", "drag"), ("resize", "resize")] {
-        listen(&by(id), "mousedown", move |e| {
-            if let Some(m) = e.dyn_ref::<MouseEvent>().filter(|m| m.button() == 0) {
-                e.prevent_default();
-                window_action(if cmd == "drag" && m.detail() == 2 {
-                    "maximize"
-                } else {
-                    cmd
-                });
-            }
-        });
+    if !cfg!(feature = "mobile") {
+        visible("window-buttons", true);
+        alerts::overlay::bind();
+        visible("resize", true);
+        for (id, cmd) in [("drag", "drag"), ("resize", "resize")] {
+            listen(&by(id), "mousedown", move |e| {
+                if let Some(m) = e.dyn_ref::<MouseEvent>().filter(|m| m.button() == 0) {
+                    e.prevent_default();
+                    window_action(if cmd == "drag" && m.detail() == 2 {
+                        "maximize"
+                    } else {
+                        cmd
+                    });
+                }
+            });
+        }
+        listen(&window(), "resize", |_| window_action("is_maximized"));
     }
-    listen(&window(), "resize", |_| window_action("is_maximized"));
     spawn_local(async move {
         match api::call("window_info", json!({})).await {
             Ok(info) => {
                 CONFIGURED.set(info["configured"] == Value::Bool(true));
                 updates::configure(&info);
-                class("shell", "local-ai", info["localAi"] == true);
+                class(
+                    "shell",
+                    "local-ai",
+                    !cfg!(feature = "mobile") && info["localAi"] == true,
+                );
+                class("shell", "mobile", cfg!(feature = "mobile"));
                 if CONFIGURED.get() {
                     label("login-desc", "초대받은 계정으로 로그인하세요.");
                 }
