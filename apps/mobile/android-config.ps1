@@ -3,7 +3,8 @@ function Get-CouncilAndroidConfig {
     param(
         [string]$Server = $env:COUNCIL_ANDROID_SERVER_URL,
         [string]$Organization = $env:COUNCIL_ANDROID_ORG_ID,
-        [string]$FirebaseFile = $env:COUNCIL_ANDROID_FIREBASE_JSON
+        [string]$FirebaseFile = $env:COUNCIL_ANDROID_FIREBASE_JSON,
+        [string]$TrialCertificate = ''
     )
     $mode = 'demo'
     $origin = ''
@@ -21,6 +22,13 @@ function Get-CouncilAndroidConfig {
         }
         $mode = 'server'
         $origin = $url.GetLeftPart([UriPartial]::Authority)
+    }
+    if ($TrialCertificate) {
+        if ($FirebaseFile -or $mode -ne 'server' -or $Server -cnotmatch '^https://127\.0\.0\.1:[0-9]{4,5}\z' -or
+            $url.Port -lt 1024 -or $TrialCertificate -cnotmatch '^[A-Za-z0-9+/]{100,4096}={0,2}\z') {
+            throw 'A USB trial requires the temporary local HTTPS server and no Firebase configuration.'
+        }
+        $mode = 'trial'
     }
     if ($FirebaseFile) {
         try {
@@ -53,7 +61,7 @@ function Get-CouncilAndroidConfig {
     }
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        $source = [Text.Encoding]::UTF8.GetBytes($origin + '|' + $Organization.ToLowerInvariant() + '|' + $values)
+        $source = [Text.Encoding]::UTF8.GetBytes($origin + '|' + $Organization.ToLowerInvariant() + '|' + $values + $TrialCertificate)
         $fingerprint = [BitConverter]::ToString($sha.ComputeHash($source)).Replace('-','')
     } finally { $sha.Dispose() }
     [pscustomobject]@{ Mode=$mode; Origin=$origin; Resources=$values; Fingerprint=$fingerprint }

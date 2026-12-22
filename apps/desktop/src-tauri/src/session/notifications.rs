@@ -4,7 +4,7 @@ use core_types::NotificationId;
 use futures_util::StreamExt;
 use tokio::{net::TcpStream, sync::oneshot, time::timeout};
 use tokio_tungstenite::{
-    MaybeTlsStream, WebSocketStream, connect_async_with_config,
+    MaybeTlsStream, WebSocketStream, connect_async_tls_with_config,
     tungstenite::{
         Message, client::IntoClientRequest, handshake::client::Request, protocol::WebSocketConfig,
     },
@@ -42,9 +42,15 @@ async fn receive(
         let config = WebSocketConfig::default()
             .max_message_size(Some(1024))
             .max_frame_size(Some(1024));
+        #[cfg(all(target_os = "android", debug_assertions))]
+        let connector = crate::trial::tls()
+            .map_err(|_| NETWORK)?
+            .map(|cfg| tokio_tungstenite::Connector::Rustls(cfg.into()));
+        #[cfg(not(all(target_os = "android", debug_assertions)))]
+        let connector = None;
         timeout(
             Duration::from_secs(10),
-            connect_async_with_config(request, Some(config), false),
+            connect_async_tls_with_config(request, Some(config), false, connector),
         )
         .await
         .map_err(|_| NETWORK)?

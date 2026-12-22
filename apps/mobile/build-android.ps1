@@ -1,6 +1,7 @@
 # Windows / PowerShell 5.1+. Run in a separate PowerShell process.
 [CmdletBinding()]
 param(
+    [switch]$UsbTrial,
     [ValidateSet('aarch64','x86_64')][string]$Architecture = 'aarch64',
     [string]$NativeTarget = (Join-Path $env:LOCALAPPDATA 'CouncilHub\android-target')
 )
@@ -24,7 +25,14 @@ if ($NativeTarget -match '[^\x00-\x7f]') { throw 'Use an ASCII-only directory fo
 $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 if (!$env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '4' }
 . "$PSScriptRoot\android-config.ps1"
-$clientConfig = Get-CouncilAndroidConfig
+$package = 'org.council.workroom'
+if ($UsbTrial) {
+    if (!$env:COUNCIL_ANDROID_TRIAL_CERT) { throw 'Use scripts/try-seed.ps1 -Android to create a USB trial.' }
+    $package += '.trial'
+} else {
+    $env:COUNCIL_ANDROID_TRIAL_CERT = $null
+}
+$clientConfig = Get-CouncilAndroidConfig -TrialCertificate $env:COUNCIL_ANDROID_TRIAL_CERT
 $cli = 'node_modules/@tauri-apps/cli/tauri.js'
 $project = "$PSScriptRoot\src-tauri\gen\android"
 $tools = Get-ChildItem -LiteralPath "$env:ANDROID_HOME\build-tools" -Directory |
@@ -77,6 +85,13 @@ $source = Join-Path $project 'app\src\main\java\org\council\workroom'
 Copy-Item -LiteralPath "$PSScriptRoot\DevicePlugin.kt" -Destination $source
 $gradle = Join-Path $project 'app\build.gradle.kts'
 $build = [IO.File]::ReadAllText($gradle)
+# Keep the Kotlin namespace and JNI symbols stable. Only the install ID changes.
+$build = $build -creplace 'applicationId = "org\.council\.workroom(?:\.trial)?"', ('applicationId = "' + $package + '"')
+[IO.File]::WriteAllText($gradle, $build, [Text.UTF8Encoding]::new($false))
+$strings = "$project\app\src\main\res\values\strings.xml"
+$labels = [IO.File]::ReadAllText($strings).Replace(' [USB]', '')
+if ($UsbTrial) { $labels = $labels.Replace('"</string>', ' [USB]"</string>') }
+[IO.File]::WriteAllText($strings, $labels, [Text.UTF8Encoding]::new($false))
 if (!$build.Contains('androidx.biometric:biometric:')) {
     $deps = @'
 dependencies {
@@ -129,7 +144,7 @@ try {
     $info = & "$tools\aapt.exe" dump badging (Split-Path -Leaf $apk)
     Confirm-CommandResult 'APK manifest'
 } finally { Pop-Location }
-if (!($info -match "^package: name='org.council.workroom'") -or
+if (!($info -match ("^package: name='" + [regex]::Escape($package) + "'")) -or
     !($info -match "^launchable-activity: name='org.council.workroom.MainActivity'") -or
     !($info -match "^uses-permission: name='android.permission.CAMERA'") -or
     !($info -match "^uses-permission: name='android.permission.USE_BIOMETRIC'") -or
@@ -153,7 +168,8 @@ try {
 } finally { $zip.Dispose() }
 $out = "$root\target\android"
 [IO.Directory]::CreateDirectory($out) | Out-Null
-$file = Join-Path $out "council-hub-$abi-debug.apk"
+$prefix = if ($UsbTrial) { 'council-hub-trial' } else { 'council-hub' }
+$file = Join-Path $out "$prefix-$abi-debug.apk"
 Copy-Item -LiteralPath $apk -Destination $file
 Write-CouncilBuildRecord -Apk $file -Config $clientConfig
 Write-Host "Android build mode: $($clientConfig.Mode)"

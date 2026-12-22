@@ -4,6 +4,8 @@
 mod device;
 #[path = "../../../desktop/src-tauri/src/session/mod.rs"]
 mod session;
+#[cfg(all(target_os = "android", debug_assertions))]
+mod trial;
 #[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn device_push() -> &'static str {

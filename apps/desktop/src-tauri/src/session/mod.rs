@@ -72,7 +72,13 @@ impl Server {
         if cfg!(target_os = "android") && !root.starts_with("https://") {
             return None;
         }
-        let http = Client::builder()
+        let http = Client::builder();
+        #[cfg(all(target_os = "android", debug_assertions))]
+        let http = match crate::trial::tls().ok()? {
+            Some(tls) => http.use_preconfigured_tls(tls),
+            None => http,
+        };
+        let http = http
             .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
             .timeout(Duration::from_secs(10))

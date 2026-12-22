@@ -43,6 +43,40 @@ cargo xtask desktop --build-only
 
 스크립트는 루프백 주소와 임시 포트를 사용합니다. PostgreSQL 설치 경로에 한글이 있으면 프로그램에 필요한 `bin`, `lib`, `share`만 임시 폴더로 복사합니다. 정리 전에 PowerShell 자체를 강제 종료하면 프로세스나 임시 폴더가 남을 수 있습니다.
 
+## Android에서 USB로 시험하기
+
+Windows PC에서 임시 학생회와 시험 계정 10개를 만들고 선택한 Android 기기에 **학생회 업무실 [USB]**를 설치합니다. 공개 도메인과 Firebase 없이 로그인과 권한, 서류와 결재를 확인할 수 있습니다. 푸시 수신은 [Firebase를 사용하는 실기기 시험](android-push.md#실제-기기-통과-검사)에서 별도로 확인하세요.
+
+1. PC에 [Android 빌드 환경](../apps/mobile/README.md#windows에서-빌드하기)과 PostgreSQL 18, Node.js 20 이상, OpenSSL 3을 준비합니다. Git for Windows에 포함된 OpenSSL도 사용할 수 있습니다.
+2. ARM64 앱을 실행할 수 있는 시험 기기의 USB 디버깅을 허용하고, 신뢰하는 PC에 연결합니다. 에뮬레이터를 사용하는 경우 먼저 부팅하세요.
+3. 프로젝트 루트에서 실행합니다. PostgreSQL이 `target\pgsql` 외의 위치에 있으면 마지막 명령에 `-PostgresRoot 'C:\Program Files\PostgreSQL\18'`을 붙입니다.
+
+```powershell
+rustup target add wasm32-unknown-unknown aarch64-linux-android
+cargo build --locked -p server -p db
+if ($LASTEXITCODE) { throw '서버 빌드 실패' }
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+& "$sdk\platform-tools\adb.exe" devices
+$serial = Read-Host '시험 기기의 일련번호'
+powershell.exe -NoProfile -File .\scripts\try-seed.ps1 -Android -Serial $serial -ReviewWalkthrough
+```
+
+**시험하는 동안 PowerShell 창과 USB 연결을 유지하세요.** 기획부장 1의 임시 로그인 정보로 앱에 로그인합니다. 체험 모드로 들어가면 서버 자료를 볼 수 없습니다. 공식 기록에서 다른 부서의 계획안이 보이고 해당 부서의 대화에는 들어갈 수 없는지 확인합니다. 공동 결재는 로그아웃 후 학회장과 부학회장 계정으로 차례로 확인합니다. 2단계 인증은 위의 시험 계정 안내를 따르세요. 화면 공유나 로그에 임시 로그인 정보와 인증 키가 남지 않게 주의하세요.
+
+기획부장 계정으로 에뮬레이터에서 확인한 화면입니다. **대화 → 공식 기록**을 열면 다른 부서의 기록도 읽을 수 있습니다.
+
+| 참여 중인 대화방 | 모든 방의 공식 기록 | 홍보부 계획안 열람 |
+| --- | --- | --- |
+| ![전체 광장과 기획부가 표시된 대화방 목록](screenshots/android-usb-rooms.png) | ![체육부 보고와 기획부 회의록, 학생회 장부와 홍보부 서류](screenshots/android-usb-records.png) | ![홍보부의 체육대회 홍보 계획안 본문](screenshots/android-usb-pr.png) |
+
+**시험을 마칠 때** 앱에서 **더보기 → 설정 → 로그아웃**을 누른 뒤 PowerShell에서 Enter를 누릅니다. 실행 중인 USB 시험 앱을 닫고 이 실행에서 만든 전달 경로, 서버와 임시 데이터베이스를 정리합니다. 시험 앱은 기기에 남습니다. 다시 시험할 때는 명령을 다시 실행해 새 서버용으로 설치하세요. 더 이상 쓰지 않을 때는 기기에서 **[USB]** 표시가 붙은 앱만 제거하고 USB 디버깅을 끄세요.
+
+### 연결과 저장 범위
+
+- [실행 스크립트](../apps/mobile/local-trial.ps1)가 선택한 기기에만 `adb reverse --no-rebind`로 포트를 연결합니다. PC의 PostgreSQL, 서버와 [HTTPS 연결](../apps/mobile/trial-server.mjs)은 모두 `127.0.0.1`에서만 대기합니다. 기존 서버나 클라우드 파일 저장소, AI, FCM 설정은 사용하지 않습니다.
+- 인증서는 실행마다 새로 만듭니다. 개인 키는 중계 프로세스의 메모리에서만 사용합니다. 시험 앱은 이 실행의 공개 인증서로 HTTPS와 실시간 알림 연결을 확인합니다. 휴대전화에 별도 인증서를 설치할 필요가 없습니다.
+- 시험용 패키지는 `org.council.workroom.trial`이며 파일은 `target/android/council-hub-trial-arm64-v8a-debug.apk`입니다. 기존 `org.council.workroom`과 설치 공간이 다릅니다. 시험 서버가 끝나면 해당 APK로 다시 로그인할 수 없습니다. 시험용으로 만든 가상 자료만 사용하세요.
+
 ## 개발용 DB에 보관하기
 
 작업 내용을 여러 번 열어 볼 때는 [개발용 PostgreSQL](../README.md#개발용-데이터베이스)을 준비합니다. `DATABASE_URL`이 **조직이 없는 별도의 시험 DB**를 가리키는지 확인합니다. 이 경로에서는 앱을 닫아도 자료가 유지됩니다.

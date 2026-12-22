@@ -5,6 +5,8 @@ param(
     [string] $Account = 'planning1',
     [switch] $ReviewWalkthrough,
     [switch] $SettingsWalkthrough,
+    [switch] $Android,
+    [string] $Serial,
     [string] $PostgresRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'target\pgsql')
 )
 
@@ -16,8 +18,19 @@ $project = Split-Path -Parent $PSScriptRoot
 $serverExe = Join-Path $project 'target\debug\server.exe'
 $migrateExe = Join-Path $project 'target\debug\migrate.exe'
 $desktopExe = Join-Path $project 'target\desktop\debug\council-desktop.exe'
-foreach ($exe in @($serverExe, $migrateExe, $desktopExe)) {
+$required = @($serverExe, $migrateExe)
+$trial = $null
+if ($Android) {
+    . "$project\apps\mobile\local-trial.ps1"
+    $trial = New-CouncilUsbTrial $Serial
+} elseif ($Serial) {
+    throw '기기 번호를 지정하려면 -Android 옵션을 사용하세요.'
+} else {
+    $required += $desktopExe
+}
+foreach ($exe in $required) {
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+        if ($Android) { throw '먼저 cargo build --locked -p server -p db 명령으로 시험 서버를 빌드하세요.' }
         throw '먼저 cargo build --locked -p server -p db 및 cargo xtask desktop --build-only 명령을 실행하세요.'
     }
 }
@@ -42,7 +55,10 @@ function Get-CouncilTestPort {
 # Generate our own directory, restore caller settings, and stop only our own processes.
 $previous = @{}
 foreach ($name in @('DATABASE_URL','TEST_DATABASE_URL','PGPASSWORD','COUNCIL_DB_PASSWORD','COUNCIL_TOTP_KEY',
-                    'COUNCIL_BIND','COUNCIL_ENV','COUNCIL_ORG_ID','COUNCIL_SERVER_URL')) {
+                    'COUNCIL_BIND','COUNCIL_ENV','COUNCIL_ORG_ID','COUNCIL_SERVER_URL',
+                    'COUNCIL_FILE_BACKEND','COUNCIL_FILE_DIR','COUNCIL_CLOUD_AI_ENABLED','COUNCIL_FCM_CREDENTIALS',
+                    'COUNCIL_ANDROID_SERVER_URL','COUNCIL_ANDROID_ORG_ID','COUNCIL_ANDROID_FIREBASE_JSON',
+                    'COUNCIL_ANDROID_TRIAL_CERT')) {
     $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 $tempParent = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path
@@ -113,6 +129,10 @@ try {
     $env:COUNCIL_ORG_ID = $seed.org_id
     $ready = Invoke-RestMethod -Uri "http://$bind/api/v1/ready" -TimeoutSec 5
     if ($ready.status -ne 'ready') { throw '시험 서버가 준비되지 않았습니다.' }
+    if ($Android) {
+        Write-Host 'USB 시험용 앱을 빌드하고 선택한 기기에 설치합니다. 가상 자료만 사용하세요.'
+        Connect-CouncilUsbTrial $trial $work ([int]($bind.Split(':')[1])) $seed.org_id
+    }
     # Show only explicitly selected, disposable accounts from this new DB.
     $examples = @($user)
     if ($ReviewWalkthrough -or $SettingsWalkthrough) {
@@ -132,12 +152,21 @@ try {
             Write-Host "인증 앱에 수동 등록할 시험용 키  $secret"
         }
     }
+    if ($Android) {
+        Write-Host '학생회 업무실 [USB]에서 시험하세요. 이 모드에서는 FCM 푸시를 발송하지 않습니다.'
+        [void](Read-Host '로그아웃한 뒤 이 창에서 Enter를 누르면 시험 서버와 USB 연결을 정리합니다')
+        return
+    }
     Write-Host '앱 창을 닫으면 시험 자료와 서버를 정리합니다.'
     $desktop = Start-Process -FilePath $desktopExe -WorkingDirectory $project -PassThru
     $desktop.WaitForExit()
     if ($desktop.ExitCode -ne 0) { throw '앱이 정상적으로 종료되지 않았습니다.' }
 }
 finally {
+    if ($trial) {
+        try { Stop-CouncilUsbTrial $trial }
+        catch { Write-Warning 'USB 연결 정리를 마치지 못했습니다. 기기를 분리하세요.' }
+    }
     [Console]::OutputEncoding = $encoding
     foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
     Pop-Location

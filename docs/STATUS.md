@@ -1,6 +1,6 @@
 # 개발 현황
 
-2026년 12월 22일 기준으로 [Windows 데스크톱 앱](../apps/desktop/README.md)에서 시험 서버에 로그인해 임기별 방과 공식 기록을 조회할 수 있다. [로그인](screenshots/login.png) · [체험용 현황](screenshots/home.png) · [기획부 방](screenshots/rooms.png) · [홍보부 공식 서류](screenshots/records.png) 화면은 가상 자료로 촬영했다.
+2026년 12월 23일 기준으로 [Windows 데스크톱 앱](../apps/desktop/README.md)에서 시험 서버에 로그인해 임기별 방과 공식 기록을 조회할 수 있다. [로그인](screenshots/login.png) · [체험용 현황](screenshots/home.png) · [기획부 방](screenshots/rooms.png) · [홍보부 공식 서류](screenshots/records.png) 화면은 가상 자료로 촬영했다.
 
 ## 7-2 Windows 업데이트
 
@@ -8,7 +8,9 @@ alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](up
 
 ## 6단계 모바일
 
-6-4a에서 [실기기 사전 점검](android-push.md#실기기-사전-점검)을 추가했다. 시험 서버의 준비 응답과 앱 설정, 기기 사양, 빌드한 파일과 설치본의 일치 여부를 확인한다. 현재는 체험용 APK만 있고 시험 서버·Firebase 설정과 연결된 실기기가 없어 **준비 필요**로 표시된다.
+6-4b에서 [Android USB 시험](seed.md#android에서-usb로-시험하기)을 추가했다. API 37 에뮬레이터에 별도 ARM64 앱을 설치해 PC의 임시 서버와 PostgreSQL에 연결했다. 기획부장으로 로그인하고 실시간 알림 연결을 확인했다. [대화방 목록](screenshots/android-usb-rooms.png)에는 전체 광장과 기획부만 보였고 [공식 기록](screenshots/android-usb-records.png)에서는 [홍보부 계획안](screenshots/android-usb-pr.png)도 읽을 수 있었다. 로그아웃 후 시험 서버, USB 전달 경로와 임시 DB가 정리된 것을 확인했다.
+
+6-4a에서 [실기기 사전 점검](android-push.md#실기기-사전-점검)을 추가했다. 시험 서버의 준비 응답과 앱 설정, 기기 사양, 빌드한 파일과 설치본의 일치 여부를 확인한다. 일반 앱은 Firebase 설정과 연결된 실기기가 없어 **준비 필요**로 표시된다.
 
 임시 PostgreSQL에서 지출·알림 통합 테스트 34개가 통과했다. [모바일 업무 흐름 검사](../crates/server/tests/cases/android.rs)에서 결재 알림 대상, 두 번째 승인 후 예산 예약, 영수증 중복 등록 방지와 원본 대조, 로그아웃 이후 발송 차단을 확인했다. FCM 발송과 카메라 입력은 모의 자료로 시험했다.
 
@@ -16,7 +18,7 @@ alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](up
 
 모바일 화면 테스트 71개, 데스크톱 화면 테스트 64개와 데스크톱 앱 테스트 45개가 통과했다. 임시 PostgreSQL과 모의 발송기로 알림 통합 검사 4개를 통과했다. API 37 에뮬레이터에서 초기 화면의 입력 지연이 발생해 모바일 배경 필터를 줄였다. 변경 후 앱을 완전히 종료하고 두 번 다시 실행해 새 응답 지연 없이 체험 홈 진입을 확인했고 PIN 인증도 다시 통과했다.
 
-**6단계 실기기 통과 검사는 남아 있다.** 로컬 ARM64 디버그 APK는 실제 서버와 Firebase 설정이 없는 체험용이다. 실제 FCM 수신과 지문·얼굴 등 생체 인증, 로그인부터 영수증 등록까지의 연결 검사는 [실기기 절차](android-push.md#실제-기기-통과-검사)에 따라 진행한다. 정식 배포와 버전 태그는 보류했다.
+**6단계 실기기 통과 검사는 남아 있다.** USB 시험용 APK는 실행할 때 만든 임시 서버에만 연결되고 FCM 발송은 꺼져 있다. 실제 FCM 수신과 지문·얼굴 등 생체 인증, 로그인부터 영수증 등록까지의 연결 검사는 [실기기 절차](android-push.md#실제-기기-통과-검사)에 따라 진행한다. 정식 배포와 버전 태그는 보류했다.
 
 6-3에서 [Android 영수증 촬영과 등록](../apps/mobile/README.md#영수증-촬영과-등록)을 추가했다. 휴대전화에서 테두리와 글씨를 검사하고 [자동으로 자른 화면](screenshots/android-crop.png)과 [촬영 원본](screenshots/android-original.png)을 보여 준다. 본인이 올려 승인된 지출을 선택하고 사용일·상호·금액을 직접 대조하면 원본을 등록하고 서버가 발급한 증빙 번호를 표시한다.
 

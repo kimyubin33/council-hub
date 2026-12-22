@@ -25,6 +25,16 @@ Assert-Same (Test-CouncilReadyResponse 200 '{"status":["ready"]}') $false
 Assert-Same (Test-CouncilReadyResponse 200 '<html>login</html>') $false
 $server = Get-CouncilAndroidConfig $url $org ''
 Assert-Same $server.Mode 'server'
+$local = 'https://127.0.0.1:51234'
+$cert = 'A' * 512
+$trial = Get-CouncilAndroidConfig $local $org '' $cert
+Assert-Same $trial.Mode 'trial'
+Assert-Same ($trial.Fingerprint -eq (Get-CouncilAndroidConfig $local $org '' ('B' * 512)).Fingerprint) $false
+Assert-Invalid { Get-CouncilAndroidConfig $url $org '' $cert }
+Assert-Invalid { Get-CouncilAndroidConfig $local $org 'firebase.json' $cert }
+Assert-Invalid { Get-CouncilAndroidConfig 'https://127.0.0.1:443' $org '' $cert }
+Assert-Invalid { Get-CouncilAndroidConfig 'https://127.0.0.1.example.org:1234' $org '' $cert }
+Assert-Invalid { Get-CouncilAndroidConfig $local $org '' 'not a certificate' }
 Assert-Invalid { Get-CouncilAndroidConfig $url '' '' }
 Assert-Invalid { Get-CouncilAndroidConfig $url ($org.Replace('-7000','-4000')) '' }
 Assert-Invalid { Get-CouncilAndroidConfig $url ($org.Replace('-8000','-c000')) '' }

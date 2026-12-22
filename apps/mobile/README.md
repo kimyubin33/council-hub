@@ -66,6 +66,8 @@ powershell.exe -NoProfile -File .\apps\mobile\build-android.ps1
 
 ## 실기기 사전 점검
 
+아직 시험 서버가 준비되지 않았다면 [USB로 임시 학생회에 로그인](../../docs/seed.md#android에서-usb로-시험하기)할 수 있습니다. 이때 설치되는 **학생회 업무실 [USB]**는 가상 계정 전용입니다. 아래의 실기기 점검은 일반 패키지에서 Firebase 수신까지 시험할 때 사용합니다.
+
 프로젝트 루트에서 같은 빌드 설정으로 `powershell.exe -NoProfile -File .\apps\mobile\check-device.ps1`을 실행하세요. 휴대전화가 여러 대라면 `-Serial` 뒤에 시험 기기의 일련번호를 지정합니다. 결과는 `target/android/device-check.md`에 저장됩니다. 체험용 APK도 확인할 수 있지만 실제 알림과 결재 시험에는 Firebase를 설정한 시험용 APK가 필요합니다.
 
 [시험용 APK 설치와 점검 결과 해석](../../docs/android-push.md#실기기-사전-점검) · [직접 확인할 항목](../../docs/android-push.md#실제-기기-통과-검사)

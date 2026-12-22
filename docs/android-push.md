@@ -41,6 +41,8 @@ powershell.exe -NoProfile -File .\apps\mobile\build-android.ps1
 
 ## 실기기 사전 점검
 
+공개 시험 서버와 Firebase가 준비되기 전에는 [USB 시험 서버](seed.md#android에서-usb로-시험하기)로 로그인과 결재를 연습할 수 있습니다. 이 방식은 FCM을 사용하지 않으며 아래의 실기기 통과 검사에는 포함되지 않습니다.
+
 시험용 휴대전화에서 USB 디버깅을 켜고 신뢰하는 빌드 PC에 연결한 뒤 휴대전화에 표시되는 연결 요청을 확인하세요. 위의 세 환경 변수를 설정해 빌드한 PowerShell에서 프로젝트 루트를 기준으로 실행합니다.
 
 ```powershell
