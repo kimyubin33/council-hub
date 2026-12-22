@@ -1,5 +1,7 @@
 //! Operator-only fixtures for an empty development database. No HTTP routes.
+mod expenses;
 use core_types::Role;
+pub use expenses::seed_expenses_dev;
 use serde::Serialize;
 use serde_json::{Value, json};
 use sqlx::{FromRow, PgConnection, PgPool};

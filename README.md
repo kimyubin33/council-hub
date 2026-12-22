@@ -119,6 +119,8 @@ cargo run --quiet --locked -p core-accounting --example ledger
 
 ## 시험 계정으로 로그인
 
+[지출 결재와 영수증 촬영 시험](docs/seed.md#지출-결재와-영수증-촬영-시험)을 선택하면 가상 지출 두 건과 인쇄할 모의 영수증을 준비할 수 있습니다. 지출 한 건은 공동 결재를 기다리고, 다른 한 건에는 바로 증빙을 등록할 수 있습니다.
+
 Android에서는 [USB 시험 안내](docs/seed.md#android에서-usb로-시험하기)에 따라 Windows PC의 임시 서버에 로그인할 수 있습니다. 휴대전화에 별도로 설치되는 **학생회 업무실 [USB]**는 시험용 계정만 사용합니다. FCM 푸시는 [실기기 시험](docs/android-push.md#실제-기기-통과-검사)에서 확인합니다.
 
 이 PC의 프로젝트 폴더에서 PowerShell로 아래 명령을 실행하면 임시 DB와 서버, Windows 앱이 함께 열립니다. PowerShell에 표시된 기획부장 계정으로 로그인하세요. 앱 창을 닫으면 이번 시험 자료가 삭제됩니다.

@@ -24,6 +24,8 @@ Tauri 2로 만든 **학생회 업무실**의 6-4 개발판입니다. ARM64 디�
 
 ## 영수증 촬영과 등록
 
+승인된 지출이 없는 경우 [지출 결재와 영수증 촬영 시험](../../docs/seed.md#지출-결재와-영수증-촬영-시험)에서 가상 계정과 인쇄용 모의 영수증을 준비할 수 있습니다. 이 시험은 별도 USB 앱과 임시 서버를 사용합니다.
+
 [촬영 준비](../../docs/screenshots/android-capture.png) · [다시 촬영](../../docs/screenshots/android-retake.png) · [촬영 원본](../../docs/screenshots/android-original.png) · [자동 자르기](../../docs/screenshots/android-crop.png) · [지출 선택](../../docs/screenshots/android-expense.png) · [입력값 대조](../../docs/screenshots/android-check.png) · [모의 증빙 번호](../../docs/screenshots/android-evidence.png)
 
 **더보기 → 영수증 촬영**을 엽니다. 체험 모드에서는 **예시 영수증으로 연습**을 누르면 카메라 없이도 잘라낸 사진과 촬영 원본을 비교하고, 가상 지출을 골라 모의 번호를 확인할 수 있습니다. 체험 중 직접 촬영한 사진도 서버로 보내지 않습니다.

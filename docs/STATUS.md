@@ -8,6 +8,10 @@ alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](up
 
 ## 6단계 모바일
 
+6-4c에서 [결재·촬영 시험](seed.md#지출-결재와-영수증-촬영-시험)을 추가했다. API 37 에뮬레이터의 가상 카메라로 모의 영수증을 촬영했다. 모서리가 잘리면 재촬영 안내가 나왔고, 정상 촬영 후에는 승인된 생수 지출만 선택할 수 있었다. 임시 서버에서 [증빙 번호](screenshots/android-trial-receipt.png)를 발급받아 [정산 내역](screenshots/android-trial-settlement.png)과 원본 파일을 다시 확인했다.
+
+임시 PostgreSQL에서 지출·알림·시험 자료 통합 검사 37개가 통과했다. 시험 자료 준비용 로그인 세션이 모두 종료됐고, 수건 지출은 두 결재자 모두 미결 상태로 남았다. 이번 시험은 가상 자료를 사용했다. 실제 기기에서 푸시 수신과 잠금 인증, 촬영 등록을 이어서 확인하는 절차가 남아 있다.
+
 6-4b에서 [Android USB 시험](seed.md#android에서-usb로-시험하기)을 추가했다. API 37 에뮬레이터에 별도 ARM64 앱을 설치해 PC의 임시 서버와 PostgreSQL에 연결했다. 기획부장으로 로그인하고 실시간 알림 연결을 확인했다. [대화방 목록](screenshots/android-usb-rooms.png)에는 전체 광장과 기획부만 보였고 [공식 기록](screenshots/android-usb-records.png)에서는 [홍보부 계획안](screenshots/android-usb-pr.png)도 읽을 수 있었다. 로그아웃 후 시험 서버, USB 전달 경로와 임시 DB가 정리된 것을 확인했다.
 
 6-4a에서 [실기기 사전 점검](android-push.md#실기기-사전-점검)을 추가했다. 시험 서버의 준비 응답과 앱 설정, 기기 사양, 빌드한 파일과 설치본의 일치 여부를 확인한다. 일반 앱은 Firebase 설정과 연결된 실기기가 없어 **준비 필요**로 표시된다.

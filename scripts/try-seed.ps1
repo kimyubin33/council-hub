@@ -5,6 +5,7 @@ param(
     [string] $Account = 'planning1',
     [switch] $ReviewWalkthrough,
     [switch] $SettingsWalkthrough,
+    [switch] $ExpenseWalkthrough,
     [switch] $Android,
     [string] $Serial,
     [string] $PostgresRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'target\pgsql')
@@ -15,6 +16,9 @@ if ($env:OS -ne 'Windows_NT' -or $env:COUNCIL_ENV -eq 'production') {
     throw 'Windows 개발 환경에서만 실행할 수 있습니다.'
 }
 $project = Split-Path -Parent $PSScriptRoot
+if ($ExpenseWalkthrough -and $SettingsWalkthrough) {
+    throw '지출 시험과 관리자 설정 시험은 각각 별도 실행하세요.'
+}
 $serverExe = Join-Path $project 'target\debug\server.exe'
 $migrateExe = Join-Path $project 'target\debug\migrate.exe'
 $desktopExe = Join-Path $project 'target\desktop\debug\council-desktop.exe'
@@ -73,6 +77,10 @@ try {
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
     foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
     Write-Host '이 창을 열어 두세요. 임시 시험 계정 10개와 방 7개를 준비하고 있습니다.'
+    # Windows locks a running executable. Keep this trial on the same server
+    # build even if Cargo replaces target\debug\server.exe during the walkthrough.
+    $trialServer = Join-Path $work 'server.exe'
+    Copy-Item -LiteralPath $serverExe -Destination $trialServer
     # initdb on Windows may pass a non-ASCII share path to UTF-8 PostgreSQL in the system code page.
     if ($pg -match '[^\x00-\x7F]') {
         $copy = Join-Path $work 'pgsql'
@@ -104,8 +112,10 @@ try {
     & $migrateExe | Out-Null
     if ($LASTEXITCODE -ne 0) { throw '마이그레이션을 적용하지 못했습니다.' }
     $env:COUNCIL_TOTP_KEY = New-CouncilTestSecret
-    $seedCommand = if ($SettingsWalkthrough) { 'seed-settings' } else { 'seed' }
-    $json = & $serverExe $seedCommand
+    $seedCommand = if ($SettingsWalkthrough) { 'seed-settings' }
+                   elseif ($ExpenseWalkthrough) { 'seed-expenses' }
+                   else { 'seed' }
+    $json = & $trialServer $seedCommand
     if ($LASTEXITCODE -ne 0) { throw '시험 자료를 만들지 못했습니다.' }
     $seed = ($json -join [Environment]::NewLine) | ConvertFrom-Json
     $user = $seed.accounts | Where-Object email -eq "$Account@example.test"
@@ -113,7 +123,7 @@ try {
 
     $env:COUNCIL_BIND = '127.0.0.1:0'
     $log = Join-Path $work 'server.log'
-    $server = Start-Process -FilePath $serverExe -WorkingDirectory $work -RedirectStandardError $log -WindowStyle Hidden -PassThru
+    $server = Start-Process -FilePath $trialServer -WorkingDirectory $work -RedirectStandardError $log -WindowStyle Hidden -PassThru
     $env:DATABASE_URL = $null
     $env:COUNCIL_TOTP_KEY = $null
     for ($i = 0; $i -lt 100; $i++) {
@@ -135,13 +145,24 @@ try {
     }
     # Show only explicitly selected, disposable accounts from this new DB.
     $examples = @($user)
-    if ($ReviewWalkthrough -or $SettingsWalkthrough) {
+    if ($ReviewWalkthrough -or $SettingsWalkthrough -or $ExpenseWalkthrough) {
         $logins = @('president','vice')
-        if ($ReviewWalkthrough) { $logins = @('planning1') + $logins }
+        if ($ReviewWalkthrough -or $ExpenseWalkthrough) { $logins = @('planning1') + $logins }
         if ($SettingsWalkthrough) { $logins = @('admin') + $logins }
         $examples = foreach ($loginName in $logins) {
             $seed.accounts | Where-Object email -eq "$loginName@example.test"
         }
+    }
+    if ($ExpenseWalkthrough) {
+        $day = $seed.samples.expenses.day
+        if ($day -notmatch '^\d{4}-\d{2}-\d{2}\z') { throw '시험 날짜를 확인할 수 없습니다.' }
+        $sheet = [IO.File]::ReadAllText("$PSScriptRoot\expense-receipt.html").Replace('{{DAY}}', $day)
+        $receipt = Join-Path $project 'target\expense-receipt.html'
+        [IO.File]::WriteAllText($receipt, $sheet, [Text.UTF8Encoding]::new($false))
+        Write-Host "촬영 연습용 생수   승인 완료 · $day · TESTMART · 60,000원"
+        Write-Host "촬영하거나 인쇄할 모의 영수증  $receipt"
+        Write-Host '공동 결재용 수건   70,000원 · 학회장과 부학회장이 직접 승인합니다.'
+        Write-Host '인증 번호는 한 번만 사용할 수 있습니다. 시험 자료 준비 직후라면 다음 번호로 로그인하세요.'
     }
     foreach ($example in $examples) {
         Write-Host "계정  $($example.name)"

@@ -4,6 +4,54 @@ use super::*;
 use crate::approval::notifications::Phone;
 use server::push;
 
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn expense_walkthrough_preserves_real_approval_and_receipt_gates() -> Result {
+    let mut f = Fixture::empty().await?;
+    f.seed = server::seed_expenses_dev(&f.pool, TotpKey::from_hex(&"9f".repeat(32))?)
+        .await
+        .unwrap();
+    assert!(matches!(
+        server::seed_expenses_dev(&f.pool, TotpKey::from_hex(&"9f".repeat(32))?).await,
+        Err(server::HttpError(core_types::ErrorCode::Conflict))
+    ));
+    let sessions: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM sessions WHERE revoked_at IS NULL")
+            .fetch_one(&f.pool)
+            .await?;
+    assert_eq!(sessions, 0);
+    let lead = f.sign_in(PLANNING).await;
+    let sample = &f.seed["samples"]["expenses"];
+    let data = f.get(&lead, &f.collection("expenses"), 200).await;
+    assert_eq!(data["lines"][0]["remaining"], "90000");
+    let rows = data["requests"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    let approved = rows.iter().find(|r| r["id"] == sample["approved"]).unwrap();
+    let pending = rows.iter().find(|r| r["id"] == sample["pending"]).unwrap();
+    assert_eq!(approved["status"], "Approved");
+    assert_eq!(approved["amount"], "60000");
+    assert_eq!(approved["planned_on"], sample["day"]);
+    assert_eq!(pending["status"], "InReview");
+    assert_eq!(pending["amount"], "70000");
+    let outstanding: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM approval_steps
+        WHERE version_id=$1 AND decision='Pending'",
+    )
+    .bind(text(&pending["version"]).parse::<Uuid>()?)
+    .fetch_one(&f.pool)
+    .await?;
+    assert_eq!(outstanding, 2);
+    let path = format!("expenses/{}/receipts", text(&approved["id"]));
+    let body = json!({"file":{"name":"photo.png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="},
+        "electronic":false,"verified":true,"sharp":true,"all_corners":true,
+        "vendor":"TESTMART","spent_on":sample["day"],"amount":"60000"});
+    let saved = f.post(&path, &lead, body.clone(), 200).await;
+    assert!(!text(&saved["number"]).is_empty());
+    let pending_path = format!("expenses/{}/receipts", text(&pending["id"]));
+    f.post(&pending_path, &lead, body, 404).await;
+    f.finish().await
+}
+
 async fn register(f: &Fixture, token: &str, device: &str) -> Uuid {
     let result = f
         .request(

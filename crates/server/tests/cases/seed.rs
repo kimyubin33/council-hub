@@ -14,27 +14,29 @@ fn seed_cli_refuses_production_missing_settings_and_extra_arguments() -> Result 
         ("development", true, false, false, "COUNCIL_TOTP_KEY"),
         ("development", true, true, true, "추가 인수"),
     ] {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_server"));
-        command
-            .arg("seed")
-            .env("COUNCIL_ENV", env)
-            .env_remove("DATABASE_URL")
-            .env_remove("COUNCIL_TOTP_KEY")
-            .env_remove("COUNCIL_BIND");
-        if database {
-            command.env("DATABASE_URL", "postgresql://127.0.0.1:1/unreachable");
+        for kind in ["seed", "seed-expenses"] {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_server"));
+            command
+                .arg(kind)
+                .env("COUNCIL_ENV", env)
+                .env_remove("DATABASE_URL")
+                .env_remove("COUNCIL_TOTP_KEY")
+                .env_remove("COUNCIL_BIND");
+            if database {
+                command.env("DATABASE_URL", "postgresql://127.0.0.1:1/unreachable");
+            }
+            if key {
+                command.env("COUNCIL_TOTP_KEY", "9f".repeat(32));
+            }
+            if extra {
+                command.arg("--force");
+            }
+            let output = command.output()?;
+            assert!(!output.status.success() && output.stdout.is_empty());
+            let error = String::from_utf8(output.stderr)?;
+            assert!(error.contains(expected));
+            assert!(!error.contains("unreachable") && !error.contains(&"9f".repeat(32)));
         }
-        if key {
-            command.env("COUNCIL_TOTP_KEY", "9f".repeat(32));
-        }
-        if extra {
-            command.arg("--force");
-        }
-        let output = command.output()?;
-        assert!(!output.status.success() && output.stdout.is_empty());
-        let error = String::from_utf8(output.stderr)?;
-        assert!(error.contains(expected));
-        assert!(!error.contains("unreachable") && !error.contains(&"9f".repeat(32)));
     }
     Ok(())
 }

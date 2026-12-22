@@ -45,23 +45,26 @@ async fn main() -> Result<(), Box<dyn Error>> {
             println!("장부 DB 권한과 마이그레이션 이력을 확인했습니다.");
             return Ok(());
         }
-        if !(command == "seed" || command == "bootstrap-dev" || command == "seed-settings") {
+        if !(command == "seed"
+            || command == "bootstrap-dev"
+            || command == "seed-settings"
+            || command == "seed-expenses")
+        {
             return Err(
-                "지원하는 명령은 check-db, seed, seed-settings, bootstrap-dev입니다.".into(),
+                "지원하는 명령은 check-db, seed, seed-settings, seed-expenses, bootstrap-dev입니다.".into(),
             );
         }
         if config.environment != "development" {
             return Err("시험 자료는 개발 환경에서만 생성할 수 있습니다.".into());
         }
         let db = pool.as_ref().ok_or("DATABASE_URL이 필요합니다.")?;
-        let key = config
-            .key
-            .as_ref()
-            .ok_or("COUNCIL_TOTP_KEY를 먼저 설정하세요.")?;
+        let key = config.key.ok_or("COUNCIL_TOTP_KEY를 먼저 설정하세요.")?;
         let result = if command == "seed" {
-            server::seed_dev(db, key).await
+            server::seed_dev(db, &key).await
+        } else if command == "seed-expenses" {
+            server::seed_expenses_dev(db, key).await
         } else if command == "seed-settings" {
-            server::seed_settings_dev(db, key).await
+            server::seed_settings_dev(db, &key).await
         } else {
             server::bootstrap_dev(db).await
         };

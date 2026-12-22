@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학생회 업무실 · 촬영 연습용 영수증</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #182331; color: #141414;
+         font: 600 18px/1.55 "Malgun Gothic", sans-serif; font-variant-numeric: tabular-nums }
+  main { width: min(420px, 86vw); margin: 32px auto; padding: 32px; background: white; text-align: center }
+  h1 { font: 900 40px/1.1 Arial, sans-serif; margin: 18px 0 4px; letter-spacing: .04em }
+  header, footer { font-size: 16px; letter-spacing: .06em }
+  header { border: 2px solid; padding: 5px }
+  dl { margin: 24px 0; padding: 16px 0; display: grid; grid-template-columns: auto 1fr; gap: 6px; border-block: 2px dashed }
+  dt { text-align: left }
+  dd { margin: 0; text-align: right; font-weight: 700 }
+  p { display: flex; justify-content: space-between; align-items: center; margin: 0 0 18px }
+  strong { font-size: 28px }
+  footer { padding-top: 17px; border-top: 3px double }
+  button { position: fixed; bottom: 16px; right: 16px; font: inherit; font-size: 14px; color: white;
+           padding: 8px 16px; background: #182331; border: 1px solid #687a8e; border-radius: 8px; cursor: pointer }
+  @media (max-height: 640px), (max-width: 560px) { button { position: static; margin-bottom: 16px } }
+  @media print {
+    body { display: block; background: white }
+    main { margin: 0 auto; border: 1px dashed #aaa; break-inside: avoid }
+    button { display: none }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>학생회 업무실 · 촬영 연습용</header>
+  <h1>TESTMART</h1>
+  모의 영수증
+  <dl>
+    <dt>사용일</dt><dd>{{DAY}}</dd>
+    <dt>품목</dt><dd>생수</dd>
+    <dt>단가</dt><dd>1,000원</dd>
+    <dt>수량</dt><dd>60개</dd>
+  </dl>
+  <p>합계 <strong>60,000원</strong></p>
+  <footer>가상 거래 · 실제 증빙 사용 불가</footer>
+</main>
+<button onclick="window.print()">인쇄</button>
+</body>
+</html>
