@@ -6,6 +6,7 @@ param(
     [switch] $ReviewWalkthrough,
     [switch] $SettingsWalkthrough,
     [switch] $ExpenseWalkthrough,
+    [switch] $TestWindowsLogin,
     [switch] $Android,
     [string] $Serial,
     [string] $PostgresRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'target\pgsql')
@@ -22,6 +23,12 @@ if ($ExpenseWalkthrough -and $SettingsWalkthrough) {
 $serverExe = Join-Path $project 'target\debug\server.exe'
 $migrateExe = Join-Path $project 'target\debug\migrate.exe'
 $desktopExe = Join-Path $project 'target\desktop\debug\council-desktop.exe'
+if ($TestWindowsLogin) {
+    if ($Android -or $ReviewWalkthrough -or $SettingsWalkthrough -or $ExpenseWalkthrough -or $Account -ne 'planning1') {
+        throw 'Use -TestWindowsLogin alone with the default trial account.'
+    }
+    $desktopExe = Join-Path $project 'target\desktop\release\council-desktop.exe'
+}
 $required = @($serverExe, $migrateExe)
 $trial = $null
 if ($Android) {
@@ -142,6 +149,35 @@ try {
     if ($Android) {
         Write-Host 'USB 시험용 앱을 빌드하고 선택한 기기에 설치합니다. 가상 자료만 사용하세요.'
         Connect-CouncilUsbTrial $trial $work ([int]($bind.Split(':')[1])) $seed.org_id
+    }
+    if ($TestWindowsLogin) {
+        . (Join-Path $PSScriptRoot 'windows-controls.ps1')
+        $profilePath = $env:WEBVIEW2_USER_DATA_FOLDER
+        $arguments = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+        $desktop = $null
+        try {
+            $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $work 'webview'
+            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
+            $desktop = Start-Process -FilePath $desktopExe -WorkingDirectory $project -WindowStyle Hidden -PassThru
+            $inputPattern = [Windows.Automation.ValuePattern]::Pattern
+            $click = [Windows.Automation.InvokePattern]::Pattern
+            (Wait-AppControl $desktop 'email').GetCurrentPattern($inputPattern).SetValue($user.email)
+            (Wait-AppControl $desktop 'password').GetCurrentPattern($inputPattern).SetValue($user.password)
+            (Wait-AppControl $desktop 'submit').GetCurrentPattern($click).Invoke()
+            $null = Wait-AppControl $desktop 'hb-profile'
+            (Wait-AppControl $desktop 'account').GetCurrentPattern($click).Invoke()
+            (Wait-AppControl $desktop 'logout').GetCurrentPattern($click).Invoke()
+            $null = Wait-AppControl $desktop 'email'
+            if (!$desktop.CloseMainWindow() -or !$desktop.WaitForExit(10000) -or $desktop.ExitCode -ne 0) {
+                throw 'The release build did not close normally.'
+            }
+            Write-Host 'PASS Windows release login, live dashboard and logout using a disposable account.'
+        } finally {
+            if ($desktop -and !$desktop.HasExited) { $desktop.Kill(); $null = $desktop.WaitForExit(10000) }
+            $env:WEBVIEW2_USER_DATA_FOLDER = $profilePath
+            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $arguments
+        }
+        return
     }
     # Show only explicitly selected, disposable accounts from this new DB.
     $examples = @($user)

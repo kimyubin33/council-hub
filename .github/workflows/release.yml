@@ -24,10 +24,15 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           if ($LASTEXITCODE) { throw 'The release commit must be on main.' }
       - name: Compile and package the Windows preview
+        id: pack
         shell: pwsh
         run: |
           rustup target add wasm32-unknown-unknown
+          cargo xtask secrets
+          if ($LASTEXITCODE) { throw 'Secret scan failed.' }
           ./scripts/package-windows.ps1
+          $version = (Get-Content -Raw apps/desktop/src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          "folder=target/windows-preview/$version" >> $env:GITHUB_OUTPUT
       - name: Sign the installer and its version for Tauri
         if: github.ref_type == 'tag'
         env:
@@ -38,14 +43,18 @@ jobs:
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
-          $env:COUNCIL_UPDATE_DIR = (Resolve-Path 'target/windows-preview').Path
+          $env:COUNCIL_UPDATE_DIR = (Resolve-Path '${{ steps.pack.outputs.folder }}').Path
           $env:CARGO_TARGET_DIR = (Resolve-Path 'target/desktop').Path
           cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked updates::tests::verify_packaged_update -- --ignored
+      - name: Verify ZIP and current-user setup, launch, demo mode and uninstall
+        shell: powershell
+        timeout-minutes: 5
+        run: ./scripts/test-windows.ps1 -Install
       - name: Save packages for review
         uses: actions/upload-artifact@v4
         with:
           name: council-hub-windows-x64
-          path: target/windows-preview/*
+          path: ${{ steps.pack.outputs.folder }}/*
           if-no-files-found: error
           retention-days: 7
 

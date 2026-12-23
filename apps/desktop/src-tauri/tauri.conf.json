@@ -1,6 +1,6 @@
 {
   "productName": "학생회 업무실",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "identifier": "org.council.workroom",
   "build": {
     "frontendDist": "../../../dist",

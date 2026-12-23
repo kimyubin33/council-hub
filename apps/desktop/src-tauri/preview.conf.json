@@ -4,6 +4,7 @@
     "targets": ["nsis"],
     "publisher": "Council Hub",
     "windows": {
+      "allowDowngrades": false,
       "nsis": {
         "installMode": "currentUser",
         "languages": ["Korean", "English"]

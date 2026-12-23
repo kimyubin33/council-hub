@@ -43,14 +43,19 @@ fn window_action(window: Window, action: WindowAction) -> Result<bool, String> {
     perform().map_err(|_| "창 동작을 실행할 수 없습니다.".to_owned())
 }
 
-struct Glass(bool);
+#[derive(Default)]
+struct Glass(std::sync::OnceLock<bool>);
 
 #[tauri::command]
 fn window_info(
+    window: Window,
     glass: tauri::State<'_, Glass>,
     login: tauri::State<'_, session::Login>,
 ) -> serde_json::Value {
-    serde_json::json!({"glass":glass.0, "configured":login.configured(),"localAi":cfg!(feature="local-ai"),
+    // A webview can request its configuration before setup finishes. Register
+    // the state on the builder and apply effects once, on the main window only.
+    let enabled = window.label() == "main" && *glass.0.get_or_init(|| install_glass(&window));
+    serde_json::json!({"glass":enabled, "configured":login.configured(),"localAi":cfg!(feature="local-ai"),
         "version":env!("CARGO_PKG_VERSION"),"updater":cfg!(all(windows,target_arch="x86_64"))})
 }
 
@@ -80,6 +85,7 @@ fn main() {
     #[cfg(all(windows, target_arch = "x86_64"))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
+        .manage(Glass::default())
         .manage(session::Login::from_env())
         .manage(session::assistant::Jobs::default())
         .manage(notifier::Desk::default())
@@ -104,7 +110,6 @@ fn main() {
                     window.center()?;
                 }
             }
-            app.manage(Glass(install_glass(&window.as_ref().window())));
             let handle = app.handle().clone();
             window.on_window_event(move |event| {
                 if matches!(event, tauri::WindowEvent::Destroyed) {

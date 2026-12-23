@@ -1,14 +1,16 @@
 # Council Hub · 학생회 통합 프로그램
 
-## Windows 시험판 다운로드
+## Windows 시험판 다운로드 · 0.1.0-alpha.3
 
-**[Windows 10·11 x64 설치 파일](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.2/Council-Hub-0.1.0-alpha.2-windows-x64-setup.exe)** · [무설치 ZIP](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.2/Council-Hub-0.1.0-alpha.2-windows-x64.zip) · [릴리스 설명과 SHA-256](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.2)
+**[Windows 10·11 x64 설치 파일](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/Council-Hub-0.1.0-alpha.3-windows-x64-setup.exe)** · [무설치 ZIP](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/Council-Hub-0.1.0-alpha.3-windows-x64.zip) · [릴리스 설명과 SHA-256](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.3)
 
-**기존 alpha.1 사용자는 앱을 닫고 위 설치 파일을 한 번 실행하세요.** alpha.2 설치형부터 앱을 열 때와 실행 중 6시간마다 새 정식 버전을 확인합니다. 서명을 검증해 내려받은 업데이트는 앱을 모두 닫고 다시 열 때 설치됩니다. **도움말 → 새 버전 확인**으로 직접 확인할 수도 있습니다. 시험판과 무설치 ZIP은 [수동으로 받습니다](docs/updates.md).
+**공개 시험용입니다.** 누구나 다운로드하고 **체험 모드로 둘러보기**를 눌러 가상 자료를 볼 수 있습니다. 학생회 업무에는 [서버 연결 설정](apps/desktop/README.md#시험-서버에-로그인)과 초대받은 계정이 필요합니다. 학교 승인 전에는 실제 학생 정보와 회계 자료를 넣지 마세요.
 
-설치 파일을 실행하거나 ZIP을 모두 풀고 `council-desktop.exe`를 여세요. **체험 모드로 둘러보기**를 선택하면 로그인 없이 예시 자료를 확인할 수 있습니다. 실제 업무에는 별도 서버와 계정이 필요합니다. [연결 설정](apps/desktop/README.md)과 [자체 AI 설치 안내](docs/local-ai.md)를 참고하세요.
+1. 이 페이지의 링크에서 받으세요. **Windows 게시자 인증서가 없어 경고가 표시될 수 있습니다.** [파일 확인 방법](docs/updates.md#설치-전-파일-확인)을 따라 검사하고 출처가 불분명하거나 보안 경고가 뜨면 실행을 중단하세요.
+2. 기존 사용자는 작업을 저장하고 모든 앱 창을 닫으세요. 설치 파일은 현재 사용자용입니다. 이전 설치 경로를 유지하세요. 무설치 ZIP은 새 폴더에 모두 풀고 `council-desktop.exe`를 여세요.
+3. **도움말**에서 `0.1.0-alpha.3`을 확인하세요. alpha.1·alpha.2에서 이번 시험판으로 옮길 때는 직접 설치해야 합니다. 설치형은 실행 시와 6시간마다 새 **정식판**을 확인하고, 서명을 검증한 다음 앱을 다시 열 때 적용합니다. [자동 업데이트 안내](docs/updates.md)
 
-이 시험판에는 업데이트 검증용 서명이 있습니다. Windows 게시자 인증서가 없어 설치할 때 경고가 나타날 수 있습니다. 학교의 운영 승인과 실제 자료 검증이 남아 있으므로 가상 자료로 시험하세요. WebView2가 필요하며, 서버·데이터베이스·AI 모델은 설치 파일에 포함되지 않습니다.
+WebView2가 필요합니다. 서버·데이터베이스·AI 모델은 설치 파일에 포함되지 않습니다. [자체 AI 설치 안내](docs/local-ai.md)
 
 ![학생회 업무실 체험 화면](docs/screenshots/home.png)
 
@@ -207,7 +209,7 @@ Windows에서는 Microsoft C++ Build Tools의 **C++를 사용한 데스크톱 �
 
 [데스크톱 자체 AI 설정](docs/local-ai.md)에서 Ollama 설치 안내와 모델 받기, 중단, 연결 시험 방법을 확인하세요. Windows에서 Gemma 4 E4B와 E2B로 [7종 작업을 평가](docs/decisions/local-model.md)했습니다. 체험 모드의 **AI → 이 PC의 모델 설정**에서 고정 예시로 응답을 시험할 수 있습니다.
 
-개발판에서 **AI 도우미** 또는 `Ctrl + /`를 누르면 현재 방의 대화와 공개 문서, 파일을 참고해 질문할 수 있습니다. **AI** 메뉴에서는 별도 방을 선택하거나 방 자료 없이 질문합니다. [화면 예시와 사용 방법](docs/ai-panel.md)을 확인하세요. 이 기능은 5-4 서버와 데스크톱에 함께 적용되며, 위의 alpha.2 설치 파일에는 포함되지 않습니다.
+alpha.3에서 **AI 도우미** 또는 `Ctrl + /`를 누르면 현재 방의 대화와 공개 문서, 파일을 참고해 질문할 수 있습니다. **AI** 메뉴에서는 별도 방을 선택하거나 방 자료 없이 질문합니다. [화면 예시와 사용 방법](docs/ai-panel.md)을 확인하세요. 호환되는 서버와 AI 설정이 필요합니다.
 
 5-5 개발판의 [서류 사전 점검](docs/ai-review.md)에서는 제출 기준과 AI 의견을 따로 보여 줍니다. 기획서·공문·기타 서류와 지출 결의서는 규칙 검사를 통과하면 AI를 사용하지 않고도 제출할 수 있습니다.
 
@@ -282,7 +284,7 @@ Compose로 시작했다면 같은 창에서 `docker compose down`으로 종료�
 
 [공개 저장소](https://github.com/kimyubin33/council-hub)에서 소스를, [Releases](https://github.com/kimyubin33/council-hub/releases)에서 실행 파일을 받을 수 있습니다. GitHub의 **Code → Download ZIP**은 빌드용 소스입니다.
 
-[자동 검사](https://github.com/kimyubin33/council-hub/actions/workflows/ci.yml)는 Windows·macOS·Linux에서 실행됩니다. Windows x64에서 Rust와 Node.js, Wasm 대상을 준비하고 `.\scripts\package-windows.ps1`을 실행하면 `target/windows-preview`에 설치 파일과 ZIP, SHA-256 목록이 생성됩니다. 버전 태그를 올리면 [패키징 워크플로](.github/workflows/release.yml)가 설치 파일에 서명하고 검증한 뒤 릴리스 초안을 만듭니다. [정식 업데이트 배포 절차](docs/updates.md)를 따라 공개하세요.
+[자동 검사](https://github.com/kimyubin33/council-hub/actions/workflows/ci.yml)는 Windows·macOS·Linux에서 실행됩니다. Windows x64에서 Rust와 Node.js, Wasm 대상을 준비하고 `.\scripts\package-windows.ps1`을 실행하면 `target/windows-preview/<버전>`에 설치 파일과 ZIP, SHA-256 목록이 생성됩니다. [패키징 워크플로](.github/workflows/release.yml)와 [업데이트 배포 절차](docs/updates.md)에서 서명 및 설치 검사를 확인하세요.
 
 `.env.example`에는 비밀값 없는 자리만 둡니다. 실제 `.env`, 키 파일, 원본 개인정보 자료는 Git에 포함하지 않습니다. `cargo xtask secrets`는 Git이 추적하거나 추가할 수 있는 현재 프로젝트 파일에서 일부 일반적인 비밀값 형식을 검사합니다. Git 이력 전체나 모든 비밀값 형식을 탐지하는 도구는 아닙니다.
 

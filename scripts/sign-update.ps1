@@ -9,7 +9,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+(-[a-z0-9.]+)?$') { throw 'Unexpected vers
 if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
     throw 'Release tag and app version differ.'
 }
-$out = Join-Path $root 'target\windows-preview'
+$out = Join-Path $root "target\windows-preview\$version"
 $cli = Join-Path $root 'target\packaging-tools\node_modules\@tauri-apps\cli\tauri.js'
 $base = "Council-Hub-$version-windows-x64"
 $name = "$base-setup.exe"
@@ -17,6 +17,23 @@ $installer = Join-Path $out $name
 $zip = Join-Path $out "$base.zip"
 foreach ($path in @($cli, $installer, $zip)) {
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Run package-windows.ps1 first.' }
+}
+$checks = Get-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt')
+foreach ($path in @($installer, $zip)) {
+    $digest = (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant()
+    if ($checks -cnotcontains "$digest  $([IO.Path]::GetFileName($path))") {
+        throw 'Package changed since the build. Refusing to sign.'
+    }
+}
+if ((Get-Item -LiteralPath $installer).VersionInfo.ProductVersion -cne $version) {
+    throw 'Installer version mismatch.'
+}
+if (!$version.Contains('-') -or $env:COUNCIL_WINDOWS_CERT_THUMBPRINT) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $installer
+    if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or
+        $signature.SignerCertificate.Thumbprint -ne $env:COUNCIL_WINDOWS_CERT_THUMBPRINT) {
+        throw 'Windows publisher verification failed. Refusing to sign.'
+    }
 }
 $previousCI = $env:CI
 $key = $null
