@@ -1,5 +1,28 @@
 # Windows 자동 업데이트
 
+## 배포 경로
+
+현재 공유 주소는 [학생회 업무실 다운로드 페이지](https://kimyubin33.github.io/council-hub/)입니다. [페이지 소스](../download/index.html)의 버전·파일 주소·해시를 함께 수정해 main에 반영하면 [배포 작업](../.github/workflows/download.yml)이 지정한 공개 파일만 GitHub Pages에 올립니다. 새 버전으로 교체하기 전에는 실제 설치·로그인 시험과 다운로드 파일 검사를 먼저 마칩니다.
+
+### Microsoft Store 준비 상태
+
+[개발자 계정 등록과 신원 확인](https://learn.microsoft.com/ko-kr/windows/apps/publish/prepare-developer-account)이 필요합니다. [MSIX 배포](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) 경로는 심사를 통과하면 Microsoft가 무료로 패키지에 서명합니다. 기존 EXE를 그대로 제출하려면 게시자가 별도 인증서로 서명해야 합니다. 현재는 스토어에 등록하지 않았습니다.
+
+Windows SDK가 설치된 PC에서 [무설치 ZIP](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/Council-Hub-0.1.0-alpha.3-windows-x64.zip)을 받은 후 저장소 루트에서 아래 명령으로 패키지 형식을 시험할 수 있습니다.
+
+```powershell
+.\scripts\package-store.ps1 -Preview -Archive "$HOME\Downloads\Council-Hub-0.1.0-alpha.3-windows-x64.zip"
+```
+
+[패키지 스크립트](../scripts/package-store.ps1)는 alpha.3 ZIP의 SHA-256을 확인하고 [MakeAppx](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool)로 패키지를 만들고 다시 풀어 실행 파일과 아이콘을 대조합니다. `target\store` 아래 결과는 **서명하지 않은 내부 검사 자료**입니다. `LocalPreview` 식별자와 임시 패키지 버전은 제출하거나 설치용으로 공유하지 마세요.
+
+실제 제출 전에는 다음 사항을 확인합니다.
+
+1. 배포 책임자가 Microsoft에서 본인 또는 조직 확인을 마치고 앱 이름을 예약합니다. Partner Center의 앱 ID와 표시 이름을 확인합니다.
+2. `-Preview` 대신 `-PackageName`, `-Publisher`, `-PublisherDisplayName`, `-PackageVersion`에 해당 앱의 값과 네 자리 패키지 버전을 지정합니다. 다른 공개판을 패키지로 만들 때는 스크립트의 버전과 검증한 ZIP 해시를 함께 갱신합니다.
+3. [데스크톱 패키지 매니페스트](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-manual-conversion)의 `runFullTrust` 사용 사유와 개인정보 처리방침, 심사용 체험 절차를 준비합니다. 테스트 기기에서 스토어 설치·실행·로그인·제거와 스토어 업데이트를 확인합니다. GitHub 설치형의 자동 업데이트가 동시에 작동하지 않는지 확인합니다.
+4. 심사를 통과하고 스토어 링크에서 직접 설치할 수 있을 때 다운로드 페이지에 링크를 추가합니다.
+
 ## 설치 전 파일 확인
 
 [공식 시험판 alpha.3](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.3)은 누구나 받을 수 있습니다. 이 버전은 Windows 게시자 인증서가 없어 [SmartScreen 경고](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)가 나올 수 있습니다. 보안 기능을 끄지 마세요. 경고가 표시되거나 파일이 다르면 실행을 중단하고 배포 담당자에게 확인하세요.
