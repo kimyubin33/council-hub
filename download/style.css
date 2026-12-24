@@ -1,0 +1,70 @@
+:root{color-scheme:dark;--text:#f3f6ff;--soft:#bac9db;--line:#304159;--mint:#96ecda;font:16px/1.75 "Segoe UI","Malgun Gothic",system-ui,sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,ol,figure{margin:0}
+body{background:#0c1522;color:var(--text);word-break:keep-all;overflow-wrap:anywhere}
+.wrap{width:min(1160px,90%);margin:auto}
+.bar,nav,.brand,.label,.links,aside,.download{display:flex;align-items:center}
+.bar{justify-content:space-between;min-height:78px}
+a{color:inherit;text-decoration:none}
+a:hover,details a{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.brand{font-size:19px;font-weight:700;gap:12px;letter-spacing:-.05em}
+nav{font-size:14px;gap:32px;color:#d2def0}
+.source{border:1px solid #42536a;padding:6px 16px;border-radius:9px}
+header{border-bottom:1px solid var(--line)}
+.cover{position:relative;isolation:isolate;background:radial-gradient(ellipse at 74% 50%,#334963,transparent 72%),linear-gradient(#0c1522,#182d47)}
+.scenery{position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(transparent 30%,#0c1522),url(ridges.svg) center / cover;mask-image:linear-gradient(transparent,#000 63%);z-index:-1}
+.hero{display:grid;grid-template-columns:42fr 58fr;gap:4%;align-items:center;padding:clamp(55px,6.2vw,95px) 0}
+.label{gap:9px;color:var(--mint);font-weight:600;font-size:14px}
+.label span{width:7px;height:7px;border-radius:100%;background:var(--mint);box-shadow:0 0 12px #55e8c9aa}
+.label b{font-weight:400;color:var(--soft);font-size:13px}
+h1{font-size:clamp(39px,4.65vw,68px);line-height:1.22;letter-spacing:-.07em;margin:17px 0}
+.lead{font-size:clamp(17px,1.5vw,21px);letter-spacing:-.03em;color:#dae5f6;max-width:405px;text-wrap:balance}
+.download{justify-content:center;gap:12px;background:var(--mint);color:#09282a;padding:14px 25px;font-size:18px;font-weight:700;border-radius:12px;margin:30px 0 10px;width:fit-content;max-width:100%;box-shadow:0 8px 30px #020a2080;letter-spacing:-.02em}
+.download:hover{background:#b4ffed;text-decoration:none}
+svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.meta,figcaption,footer{font-size:13px;color:var(--soft)}
+.links{font-size:14px;gap:23px;margin-top:18px;color:#d0ebff}
+.links a{border-bottom:1px solid #91bad8}
+figure{min-width:0}
+figure img{width:100%;display:block;border-radius:17px;box-shadow:0 26px 60px #05091388;border:1px solid #607086}
+figcaption{text-align:right;margin-top:8px}
+aside{align-items:flex-start;gap:15px;background:#192636;border:1px solid #3b4a5b;padding:20px 24px;border-radius:14px;font-size:15px}
+aside svg,aside strong{color:#ffddaa}
+aside p{color:#cbd7e5;margin-top:3px}
+.section{padding:54px 0;scroll-margin-top:1em}
+h2{font-size:28px;letter-spacing:-.06em;margin-bottom:20px}
+ol{display:grid;grid-template-columns:repeat(3,1fr);list-style:none;gap:4%;padding:0;counter-reset:step}
+li{counter-increment:step;border-top:1px solid var(--line);padding:20px 0}
+li:before{content:"0" counter(step);color:var(--mint);font-size:14px;font-weight:600}
+h3{font-size:19px;letter-spacing:-.04em;margin:5px 0 8px}
+.section p{color:var(--soft);font-size:15px}
+.faq{padding-top:0}
+details,footer{border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;font-weight:600;padding:20px 28px 20px 0;position:relative}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";position:absolute;right:6px;color:var(--mint);font-size:20px;top:14px}
+details[open] summary:after{content:"−"}
+details p{margin-bottom:12px}
+details a{color:var(--mint)}
+pre,.digest{background:#162537;padding:13px 16px;border-radius:9px;font:14px/1.6 Consolas,monospace;display:block;white-space:pre-wrap;word-break:break-all;user-select:all;margin:12px 0}
+@media(max-width:800px){
+.wrap{max-width:600px}
+.hero{display:block;padding:41px 0 25px}
+figure{margin-top:38px}
+.intro{text-align:center}
+.lead{margin:auto}
+.label,.links{justify-content:center}
+.download{width:min(100%,325px);margin:27px auto 12px}
+figcaption{text-align:center}
+nav a:not(.source){display:none}
+.section{padding:32px 0}
+.faq{padding-top:0}
+ol{display:block}
+.bar{min-height:66px}
+aside{padding:16px;gap:9px}
+aside p{font-size:14px}
+.brand{font-size:17px;gap:8px}
+.source{padding:6px 10px}
+h2{font-size:24px}
+}

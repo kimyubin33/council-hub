@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="학생회 업무실 Windows 시험판을 설치하거나 ZIP으로 받아 보세요. 로그인 없이 가상 자료로 체험할 수 있습니다.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>학생회 업무실 다운로드 · Council Hub</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap bar"><a class="brand" href="./"><img src="icon.png" alt="" width="36" height="36">학생회 업무실</a>
+<nav aria-label="주 메뉴"><a href="#install">설치 방법</a><a href="#faq">자주 묻는 질문</a><a class="source" href="https://github.com/kimyubin33/council-hub">GitHub ↗</a></nav></div></header>
+<main>
+<section class="cover"><div class="wrap hero"><div class="intro">
+<div class="label"><span></span> Windows 공개 시험판 <b>0.1.0-alpha.3</b></div>
+<h1>학생회 업무실</h1>
+<p class="lead">우리 부서의 일정부터 학생회 전체의 결재와 회계까지 한곳에서 확인하세요.</p>
+<a id="setup" class="download" href="https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/Council-Hub-0.1.0-alpha.3-windows-x64-setup.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Windows용 다운로드</a>
+<div class="meta">Windows 10·11 x64 &nbsp; · &nbsp; EXE &nbsp; · &nbsp; 5.9 MB</div>
+<div class="links"><a id="zip" href="https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/Council-Hub-0.1.0-alpha.3-windows-x64.zip">무설치 ZIP 받기</a><a href="#verify">파일 확인 방법</a></div>
+</div>
+<figure><img src="hub-home.png" alt="가상 자료를 사용한 학생회 업무실의 오늘의 현황, 결재 목록과 일정 화면" fetchpriority="high">
+<figcaption>가상 계정으로 본 업무 현황</figcaption></figure></div>
+<div class="scenery"></div></section>
+<div class="wrap">
+<aside aria-label="설치 전 확인"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6ZM12 7v5m0 4v.3"/></svg><div><strong>설치 전 확인해 주세요</strong>
+<p>프로젝트가 GitHub에서 직접 배포하는 시험판입니다. Windows 게시자 인증서가 없어 경고가 나타날 수 있습니다. 경고가 뜨면 실행을 중단하고 배포 담당자에게 확인하세요. 보안 기능을 끄지 마세요.</p></div></aside>
+<section id="install" class="section"><h2>처음 사용하시나요?</h2>
+<ol><li><h3>설치 파일 받기</h3><p>위 버튼을 눌러 설치 파일을 받습니다. GitHub에 로그인할 필요가 없습니다. Windows 보안으로 파일을 검사하세요.</p></li>
+<li><h3>업무실 열기</h3><p>아래 안내에 따라 파일을 확인하고 설치하세요. ZIP을 받았다면 새 폴더에 모두 풀고 <code>council-desktop.exe</code>를 엽니다.</p></li>
+<li><h3>체험 모드 시작</h3><p>로그인 화면에서 <strong>체험 모드로 둘러보기</strong>를 선택하세요. 가상 자료를 사용하며 실제 학생 정보와 회계 자료는 입력하지 마세요.</p></li></ol></section>
+<section id="faq" class="section faq"><h2>자주 묻는 질문</h2>
+<details id="verify" open><summary>다운로드한 파일을 어떻게 확인하나요?</summary>
+<p>파일을 받은 폴더에서 PowerShell을 열고 아래 명령으로 SHA-256을 확인하세요. 아래 값과 다르면 실행하지 마세요. 값이 같아도 게시자의 신원이나 안전을 보장하지는 않습니다.</p>
+<pre>Get-FileHash .\Council-Hub-0.1.0-alpha.3-windows-x64-setup.exe -Algorithm SHA256</pre>
+<p>설치 파일 SHA-256</p><code class="digest">ff671fd26fd57f59a3c31f49b15e0b1e3fdd14208d0fa5bfab0735508295d328</code>
+<p><a href="https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/SHA256SUMS.txt">전체 파일의 SHA-256 목록 받기</a></p></details>
+<details><summary>설치형과 무설치형은 어떻게 다른가요?</summary><p>설치형은 새 정식판을 자동으로 확인합니다. 지금 공개한 시험판은 기존 사용자도 직접 받으세요. 작업을 저장하고 앱을 모두 닫은 뒤 기존 경로에 설치하세요. ZIP은 버전마다 새로 내려받습니다.</p></details>
+<details><summary>팀원과 실제 업무를 할 수 있나요?</summary><p>별도 서버 설정과 초대 계정이 있어야 합니다. 현재 배포본은 이메일과 비밀번호를 사용합니다. 서버, 데이터베이스, AI 모델은 설치 파일에 포함되지 않습니다.</p></details>
+<details><summary>지원하는 기기와 실행 환경이 궁금해요.</summary><p>이 파일은 Windows 10·11 x64 PC용입니다. 화면을 열려면 <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 런타임</a>이 필요합니다. 휴대전화에서는 이 페이지를 PC로 공유해 주세요.</p></details>
+</section>
+</div>
+</main>
+<footer><div class="wrap bar"><span>Council Hub · 학생회 업무실</span><a href="https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.3">릴리스 기록 ↗</a></div></footer>
+</body>
+</html>

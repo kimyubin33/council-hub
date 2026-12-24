@@ -1,0 +1,39 @@
+name: Download page
+on:
+  push:
+    branches: [main]
+    paths: ["download/**", ".github/workflows/download.yml", "docs/design/ridges.svg", "docs/screenshots/hub-home.png", "apps/desktop/src-tauri/icons/icon.png"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: download-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Stage only public download files
+        run: |
+          mkdir site
+          cp download/index.html download/style.css apps/desktop/src-tauri/icons/icon.png docs/design/ridges.svg docs/screenshots/hub-home.png site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: publish
+        uses: actions/deploy-pages@v4

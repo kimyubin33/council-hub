@@ -2,6 +2,8 @@
 
 ## Windows 시험판 다운로드 · 0.1.0-alpha.3
 
+**[다운로드 페이지 열기](https://kimyubin33.github.io/council-hub/)** · 처음 설치할 때는 이 페이지에서 설치 방법과 파일 확인 절차를 함께 볼 수 있습니다.
+
 **[Windows 10·11 x64 설치 파일](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/Council-Hub-0.1.0-alpha.3-windows-x64-setup.exe)** · [무설치 ZIP](https://github.com/kimyubin33/council-hub/releases/download/v0.1.0-alpha.3/Council-Hub-0.1.0-alpha.3-windows-x64.zip) · [릴리스 설명과 SHA-256](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.3)
 
 **공개 시험용입니다.** 누구나 다운로드하고 **체험 모드로 둘러보기**를 눌러 가상 자료를 볼 수 있습니다. 학생회 업무에는 [서버 연결 설정](apps/desktop/README.md#시험-서버에-로그인)과 초대받은 계정이 필요합니다. 학교 승인 전에는 실제 학생 정보와 회계 자료를 넣지 마세요.
