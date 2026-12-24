@@ -1,6 +1,7 @@
 //! Authentication boundaries. Never serialize SQL errors or submitted credentials.
 mod crypto;
 mod development;
+mod google;
 mod invites;
 mod login;
 mod sessions;
@@ -8,6 +9,7 @@ mod workspace;
 
 pub use crypto::TotpKey;
 pub use development::{seed_dev, seed_expenses_dev, seed_settings_dev};
+pub use google::Google;
 pub use invites::bootstrap_dev;
 pub use workspace::approval::sweep_notifications;
 pub use workspace::meeting::sweep_minutes;
@@ -54,6 +56,11 @@ pub(super) fn routes(pool: Option<PgPool>, key: Option<TotpKey>) -> Router<Optio
         .route("/api/v1/invites/{id}/totp", post(invites::enroll))
         .route("/api/v1/invites/{id}/accept", post(invites::accept))
         .route("/api/v1/auth/login", post(login::password))
+        .route("/api/v1/auth/google", get(google::availability))
+        .route("/api/v1/auth/google/start", post(google::start))
+        .route("/api/v1/auth/google/verify", post(google::verify))
+        .route("/api/v1/auth/google/link/start", post(google::link_start))
+        .route("/api/v1/auth/google/link/verify", post(google::link_verify))
         .route("/api/v1/auth/totp", post(login::second_factor))
         .route("/api/v1/auth/security", post(login::security::change))
         .route("/api/v1/auth/logout", post(sessions::logout))

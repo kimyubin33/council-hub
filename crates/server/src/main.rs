@@ -128,6 +128,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         files,
         server::cloud::Cloud::from_env(),
     );
+    if let Some(google) = server::Google::from_env()? {
+        app = app.layer(axum::Extension(google));
+    }
     let push = if let Some(gateway) = server::push::Fcm::from_env()? {
         let db = pool
             .clone()

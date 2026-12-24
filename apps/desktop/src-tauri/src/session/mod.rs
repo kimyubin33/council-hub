@@ -4,6 +4,8 @@ pub mod assistant;
 pub mod calendar;
 pub mod chat;
 pub mod files;
+#[cfg(not(target_os = "android"))]
+pub mod google;
 pub mod hub;
 pub mod notifications;
 pub mod offline;
@@ -707,10 +709,13 @@ impl Login {
     }
 }
 
-async fn send(request: RequestBuilder) -> Result<Value, &'static str> {
+async fn send(request: RequestBuilder, google: bool) -> Result<Value, &'static str> {
     let reply = request.send().await.map_err(|_| NETWORK)?;
     match reply.status() {
         StatusCode::OK => reply.json().await.map_err(|_| BAD_DATA),
+        StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST if google => Err(
+            "Google 인증을 확인하지 못했습니다. 먼저 기존 계정으로 로그인한 뒤 계정 보안에서 Google 계정을 연결하세요.",
+        ),
         StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST => {
             Err("로그인 정보를 확인해 주세요. 반복해서 실패하면 계정이 일시적으로 잠깁니다.")
         }
@@ -722,16 +727,27 @@ async fn send(request: RequestBuilder) -> Result<Value, &'static str> {
 #[derive(Deserialize)]
 #[serde(tag = "step", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Input {
-    Password { email: String, password: String },
-    Code { code: String },
+    #[cfg(not(target_os = "android"))]
+    Google,
+    Password {
+        email: String,
+        password: String,
+    },
+    Code {
+        code: String,
+    },
 }
 
 #[tauri::command]
 pub async fn sign_in(
+    window: tauri::Window,
     _app: tauri::AppHandle,
     login: tauri::State<'_, Login>,
     input: Input,
 ) -> Result<Value, &'static str> {
+    if window.label() != "main" {
+        return Err(EXPIRED);
+    }
     let server = login
         .server
         .as_ref()
@@ -741,7 +757,16 @@ pub async fn sign_in(
         server.revoke(token).await?;
         *state = Credentials::default();
     }
+    #[cfg(not(target_os = "android"))]
+    let via_google = matches!(input, Input::Google);
+    #[cfg(target_os = "android")]
+    let via_google = false;
     let request = match input {
+        #[cfg(not(target_os = "android"))]
+        Input::Google => {
+            state.challenge = None;
+            google::authorize(server, None).await?
+        }
         Input::Password { email, password } => {
             #[cfg(target_os = "android")]
             crate::device::clear(&_app).await;
@@ -763,7 +788,7 @@ pub async fn sign_in(
                 .json(&json!({"challenge":challenge,"code":code}))
         }
     };
-    let response = send(request).await?;
+    let response = send(request, via_google).await?;
     if response["totp_required"] == true {
         state.challenge = Some(response["challenge"].as_str().ok_or(BAD_DATA)?.to_owned());
         return Ok(json!({"totp_required":true}));

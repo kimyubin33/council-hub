@@ -6,8 +6,8 @@ mod error;
 mod request_log;
 pub mod storage;
 
-pub use auth::push;
 pub use auth::sweep_minutes;
+pub use auth::{Google, push};
 pub use auth::{
     TotpKey, bootstrap_dev, seed_dev, seed_expenses_dev, seed_settings_dev, sweep_notifications,
 };

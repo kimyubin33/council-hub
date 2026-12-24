@@ -2,9 +2,15 @@
 
 2026년 12월 23일 기준으로 [Windows 데스크톱 앱](../apps/desktop/README.md)에서 시험 서버에 로그인해 임기별 방과 공식 기록을 조회할 수 있다. [로그인](screenshots/login.png) · [체험용 현황](screenshots/home.png) · [기획부 방](screenshots/rooms.png) · [홍보부 공식 서류](screenshots/records.png) 화면은 가상 자료로 촬영했다.
 
+## 12월 24일 · 배포 페이지와 Google 로그인 1차
+
+[Windows 다운로드 페이지](https://kimyubin33.github.io/council-hub/)에서 GitHub 로그인 없이 alpha.3 설치 파일과 무설치 ZIP을 받을 수 있다. GitHub Pages에서 프로젝트가 직접 제공한다.
+
+개발 소스에는 [기존 부장 계정 연결과 Google 로그인](google-login.md)을 추가했다. 모의 인증 서버와 임시 PostgreSQL에서 검사했다. 실제 Google 데스크톱 클라이언트 시험과 [임원별 일회용 코드 및 팀원 가입 심사](design/google-join.md)가 남아 있다. 공개판에는 이 변경이 포함되지 않는다.
+
 ## 7-2 Windows 업데이트
 
-Windows x64 [alpha.3](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.3)에서 처음 실행할 때 서버 설정과 버전 정보가 표시되지 않던 문제를 수정했다. [배포 검사](updates.md)에서 실제 설치와 제거, 무설치 실행, 체험 홈, 도움말의 버전과 업데이트 단추를 확인했다. 임시 PostgreSQL과 로컬 시험 서버로 배포용 실행 파일의 로그인과 로그아웃을 확인했다. Windows 게시자 인증서가 없어 시험판으로 공개한다. 정식 자동 배포와 새 기능 개발은 보류한다.
+Windows x64 [alpha.3](https://github.com/kimyubin33/council-hub/releases/tag/v0.1.0-alpha.3)에서 처음 실행할 때 서버 설정과 버전 정보가 표시되지 않던 문제를 수정했다. [배포 검사](updates.md)에서 실제 설치와 제거, 무설치 실행, 체험 홈, 도움말의 버전과 업데이트 단추를 확인했다. 임시 PostgreSQL과 로컬 시험 서버로 배포용 실행 파일의 로그인과 로그아웃을 확인했다. Windows 게시자 인증서가 없어 시험판으로 공개한다. 정식 자동 배포는 보류한다.
 
 alpha.2부터 Windows x64 설치형에서 [정식 버전 자동 업데이트](updates.md)를 지원한다. 시작할 때와 실행 중 6시간마다 확인하고 다음 실행 때 설치한다. Windows 설치 파일과 버전에 대한 서명 검증, 손상된 캐시 거부, 도움말 상태 표시를 시험했다. 정식 버전 간 실제 업그레이드, macOS·Android 배포, 서버의 최소 지원 버전 적용과 새 PC 로그인 검증은 남아 있다.
 

@@ -109,8 +109,9 @@ fn check_secrets() -> Result<(), Box<dyn Error>> {
             .file_name()
             .and_then(|value| value.to_str())
             .unwrap_or_default();
-        let forbidden_file =
-            (filename == ".env" || filename.starts_with(".env.")) && filename != ".env.example";
+        let forbidden_file = ((filename == ".env" || filename.starts_with(".env."))
+            && filename != ".env.example")
+            || (filename.starts_with("client_secret") && filename.ends_with(".json"));
         let forbidden_extension = matches!(
             relative.extension().and_then(|value| value.to_str()),
             Some("pem" | "key" | "p12" | "pfx" | "keystore" | "jks")
@@ -151,6 +152,7 @@ fn contains_secret(content: &str) -> bool {
                 ("github_pat_", 40),
                 ("sk-", 20),
                 ("AIza", 30),
+                ("GOCSPX-", 20),
                 ("AKIA", 16),
             ]
             .iter()
@@ -171,6 +173,7 @@ mod tests {
             ("github_pat_", 40),
             ("sk-", 20),
             ("AIza", 30),
+            ("GOCSPX-", 20),
             ("AKIA", 16),
         ] {
             assert!(contains_secret(&format!(

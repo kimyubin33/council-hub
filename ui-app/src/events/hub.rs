@@ -32,6 +32,9 @@ pub(super) fn reset() {
     settings::clear();
 }
 pub(super) fn close() {
+    if !dialog().open() && has("hb-google-cancel") && !by("hb-google-cancel").hidden() {
+        cancel_google();
+    }
     if !dialog().open()
         && (has("query")
             || has("hb-note")

@@ -234,6 +234,18 @@ fn save() {
     );
 }
 fn security() {
+    let role = VIEW.with_borrow(|s| Some(s.as_ref()?.account.live()?.space.profile.member.role));
+    let google = if GOOGLE.get()
+        && matches!(
+            role,
+            Some(core_types::Role::DeptLead | core_types::Role::Treasurer)
+        ) {
+        r#"<h3>Google 로그인</h3><p>로그인 후 5분 안에 같은 이메일의 Google 계정을 연결하세요. 다음부터 로그인 화면에서 Google을 선택할 수 있습니다.</p>
+        <button id="hb-google-link">Google 계정 연결</button><button hidden id="hb-google-cancel">연결 취소</button>
+        <p id="hb-google-note" role="status"></p><h3>비밀번호와 인증 앱</h3>"#
+    } else {
+        ""
+    };
     let extra = if PROFILE.with_borrow(|v| v["totp"] == true) {
         r#"<label>인증 앱의 새 코드<input id="hb-code" inputmode="numeric" maxlength="6"></label>"#
     } else {
@@ -242,13 +254,41 @@ fn security() {
     popup(
         "계정 보안",
         format!(
-            r#"<div class="hb-dialog"><p>비밀번호 변경 또는 2단계 인증 등록을 마치면 다른 기기에서 로그아웃됩니다.</p>
+            r#"<div class="hb-dialog">{google}<p>비밀번호 변경 또는 2단계 인증 등록을 마치면 다른 기기에서 로그아웃됩니다.</p>
         <label>현재 비밀번호<input type="password" autocomplete="current-password" id="hb-current"></label>{extra}
         <label>새 비밀번호 · 10자 이상<input type="password" autocomplete="new-password" id="hb-next"></label>
         <label>새 비밀번호 확인<input type="password" autocomplete="new-password" id="hb-repeat"></label>
         <p id="hb-note" role="alert"></p><button id="hb-personal">돌아가기</button> <button class="primary" id="hb-password">비밀번호 변경</button></div>"#
         ),
     );
+}
+fn link_google() {
+    if !GOOGLE.get() || !has("hb-google-link") || by("hb-google-link").hidden() {
+        return;
+    }
+    let seq = next();
+    visible("hb-google-link", false);
+    visible("hb-google-cancel", true);
+    label(
+        "hb-google-note",
+        "기본 브라우저에서 Google 계정을 선택하세요.",
+    );
+    spawn_local(async move {
+        let reply = api::call("google_link", json!({})).await;
+        if seq != DIALOG.get() || !dialog().open() || !has("hb-google-note") {
+            return;
+        }
+        visible("hb-google-cancel", false);
+        visible("hb-google-link", reply != Ok(Value::Bool(true)));
+        label(
+            "hb-google-note",
+            match &reply {
+                Ok(Value::Bool(true)) => "Google 계정을 연결했습니다.",
+                Err(s) => s,
+                _ => "계정 연결 결과를 확인할 수 없습니다.",
+            },
+        );
+    });
 }
 fn send(r: Value) {
     let Some(t) = term() else {
@@ -402,6 +442,8 @@ pub(super) fn handle(k: &str) {
         "admin" => admin(),
         "save" => save(),
         "security" => security(),
+        "google-link" => link_google(),
+        "google-cancel" => cancel_google(),
         "enroll" => send(
             json!({"action":"security","body":{"operation":"enroll","password":input("hb-current").value()}}),
         ),

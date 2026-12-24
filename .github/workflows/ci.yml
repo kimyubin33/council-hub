@@ -65,4 +65,5 @@ jobs:
           cargo run --locked -p db --bin migrate
           cargo test --locked -p db --test foundation -- --ignored
           cargo test --locked -p server --test http -- --ignored
+          cargo test --locked -p server --lib auth::google -- --ignored
           cargo test --locked -p server --test auth -- --ignored --test-threads=2

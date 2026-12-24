@@ -18,6 +18,7 @@
 *.keystore
 *.jks
 google-services.json
+client_secret*.json
 *firebase-adminsdk*.json
 *service-account*.json
 /data/

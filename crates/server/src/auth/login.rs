@@ -85,6 +85,32 @@ pub(super) async fn password(auth: Auth, Input(input): Input<Login>) -> AuthResu
     if !matches {
         return failure(tx, &account).await;
     }
+    finish_first_factor(tx, account, device).await
+}
+
+// A Google subject can only select an explicitly linked, active account.
+// Match the password flow's lockout, membership checks and TOTP challenge.
+pub(super) async fn google(auth: &Auth, org: Uuid, subject: &str, device: &str) -> AuthResult {
+    let mut tx = auth.pool.begin().await?;
+    let id: Uuid = sqlx::query_scalar(
+        "SELECT user_id FROM google_identities g WHERE org_id=$1 AND subject=$2
+         AND NOT EXISTS (SELECT FROM current_memberships m WHERE (m.org_id,m.user_id)=(g.org_id,g.user_id)
+           AND m.role NOT IN ('DEPT_LEAD','TREASURER')) FOR SHARE"
+    )
+    .bind(org).bind(subject).fetch_optional(&mut *tx).await?.ok_or(FAILED)?;
+    let account = locked_account(&mut tx, id).await?;
+    if account.org_id != org {
+        return Err(FAILED);
+    }
+    finish_first_factor(tx, account, device).await
+}
+
+async fn finish_first_factor(
+    mut tx: Transaction<'_, Postgres>,
+    account: Account,
+    device: &str,
+) -> AuthResult {
+    let (org, id) = (account.org_id, account.id);
     check_membership(&mut tx, &account).await?;
 
     let response = if account.totp_secret.is_some() {

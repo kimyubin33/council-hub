@@ -40,6 +40,7 @@ thread_local! {
     static VIEW: RefCell<Option<View>> = const {RefCell::new(None)};
     static BUSY: Cell<bool> = const { Cell::new(false) };
     static CONFIGURED:Cell<bool> = const {Cell::new(false)};
+    static GOOGLE: Cell<bool> = const { Cell::new(false) };
 }
 
 fn render(view: &View, reset: bool) {
@@ -230,6 +231,7 @@ fn second_factor(enabled: bool) {
     visible("back", enabled);
     visible("demo", !enabled);
     visible("credentials", !enabled);
+    visible("google-login", GOOGLE.get() && !enabled);
     label(
         "login-title",
         if enabled {
@@ -267,6 +269,7 @@ fn busy(value: bool) {
         "email",
         "code",
         "show-password",
+        "google-login",
     ] {
         let _ = by(id).toggle_attribute_with_force("disabled", value);
     }
@@ -309,11 +312,32 @@ fn submit(e: Event) {
         input("code").set_value("");
         json!({"step":"code","code":code})
     };
+    authenticate(args);
+}
+fn cancel_google() {
+    spawn_local(async {
+        let _ = api::call("google_cancel", json!({})).await;
+    });
+}
+fn authenticate(args: Value) {
+    let google = args["step"] == "google";
     busy(true);
+    visible("google-cancel", google);
+    if google {
+        input("password").set_value("");
+        label(
+            "login-desc",
+            "기본 브라우저에서 연결한 Google 계정을 선택하세요.",
+        );
+    }
     notice("login-error", "");
     spawn_local(async move {
         let reply = api::call("sign_in", json!({"input":args})).await;
         busy(false);
+        visible("google-cancel", false);
+        if google {
+            label("login-desc", "초대받은 계정으로 로그인하세요.");
+        }
         match reply {
             Ok(data) if data["totp_required"] == true => second_factor(true),
             Ok(data) => match decode(data) {
@@ -325,7 +349,9 @@ fn submit(e: Event) {
             },
             Err(s) => {
                 notice("login-error", &s);
-                focus(if by("second-factor").hidden() {
+                focus(if google {
+                    "google-login"
+                } else if by("second-factor").hidden() {
                     "password"
                 } else {
                     "code"
@@ -818,6 +844,8 @@ fn action(id: &str) {
         "maximize" => window_action("maximize"),
         "close" => window_action("close"),
         "demo" if !BUSY.get() => session(Some(Account::preview())),
+        "google-login" if !BUSY.get() && GOOGLE.get() => authenticate(json!({"step":"google"})),
+        "google-cancel" => cancel_google(),
         "back" => {
             second_factor(false);
             focus("password");
@@ -1032,6 +1060,12 @@ pub fn bind() {
                     label("login-desc", "초대받은 계정으로 로그인하세요.");
                 }
                 class("shell", "glass-window", info["glass"] == Value::Bool(true));
+                if CONFIGURED.get() && !cfg!(feature = "mobile") {
+                    let enabled =
+                        api::call("google_available", json!({})).await == Ok(Value::Bool(true));
+                    GOOGLE.set(enabled);
+                    visible("google-login", enabled && by("second-factor").hidden());
+                }
             }
             Err(s) => notice("warning", &s),
         }
