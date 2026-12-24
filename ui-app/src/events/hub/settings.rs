@@ -5,6 +5,7 @@ thread_local! {
     static AUDIT: RefCell<Value>=const{RefCell::new(Value::Null)};
 }
 pub(super) fn clear() {
+    admissions::clear();
     PROFILE.set(Value::Null);
     AUDIT.set(Value::Null);
 }
@@ -92,6 +93,9 @@ fn render(v: &Value) {
                     .collect::<String>()
             )
         );
+    }
+    if v["join_review"] == true && !cfg!(feature = "mobile") {
+        body += r#"<button id="hb-join-list">가입 신청</button> "#;
     }
     if v["admin"].is_object() {
         body += r#"<button id="hb-admin">구성원 · 부서 · 임기 · 계정 과목 · 서버</button>"#;
@@ -240,7 +244,17 @@ fn save() {
 }
 fn security() {
     if PROFILE.with_borrow(|v| v["google_only"] == true) {
-        popup("계정 보안",r#"<div class="hb-dialog"><h3>Google 로그인과 2단계 인증</h3><p>로그인할 때마다 Google 계정과 인증 앱 번호를 확인합니다. 이번 임기의 직책 코드는 다시 입력할 필요가 없습니다.</p><p>인증 앱을 분실했다면 등록 담당자에게 본인 확인을 요청하세요.</p><button id="hb-personal">돌아가기</button></div>"#.into());
+        let info = if PROFILE.with_borrow(|v| v["totp"] == true) {
+            "Google 로그인 후 인증 앱 번호를 입력합니다. 인증 앱을 분실했다면 담당자에게 본인 확인을 요청하세요."
+        } else {
+            "가입을 승인받은 Google 계정으로 로그인합니다. 계정 변경이 필요하면 등록 담당자에게 문의하세요."
+        };
+        popup(
+            "계정 보안",
+            format!(
+                r#"<div class="hb-dialog"><h3>Google 계정 로그인</h3><p>{info}</p><button id="hb-personal">돌아가기</button></div>"#
+            ),
+        );
         return;
     }
     let role = VIEW.with_borrow(|s| Some(s.as_ref()?.account.live()?.space.profile.member.role));

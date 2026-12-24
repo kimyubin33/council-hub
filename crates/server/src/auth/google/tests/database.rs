@@ -37,7 +37,7 @@ impl App {
             .unwrap();
         let res = self.router.clone().oneshot(req).await.unwrap();
         assert_eq!(res.status(), status, "{path}");
-        serde_json::from_slice(&to_bytes(res.into_body(), 8192).await.unwrap()).unwrap()
+        serde_json::from_slice(&to_bytes(res.into_body(), 65536).await.unwrap()).unwrap()
     }
     async fn attempt(
         &self,

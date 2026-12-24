@@ -131,6 +131,18 @@ input::-ms-reveal {display:none}
 #login #office-consent-text,#officer-setup p {font-size:12px;line-height:1.65;color:#d6e1ee;text-align:left;word-break:keep-all}
 #login #office-consent-text {display:flex;gap:9px;align-items:flex-start;cursor:pointer;margin-bottom:0}
 #office-consent {flex-shrink:0;margin-top:4px}
+#team-join {font-size:13px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.join-identity {display:grid;padding:10px;gap:2px;border-block:1px solid #ffffff26;color:#dceaff}
+.join-identity span,#team-join small {color:#c4cfdd;font-size:12px}
+#join-dept {width:100%;height:44px;padding:0 12px;color:#eff6ff;background:#131e30;border:1px solid #ffffff38;border-radius:13px;font-size:13px}
+#login #join-consent-row {display:flex;align-items:flex-start;gap:9px;line-height:1.65;color:#d6e1ee}
+#join-consent {flex-shrink:0;margin-top:4px}
+#team-join p {margin:14px 0 5px}
+.join-summary {font-size:16px;font-weight:600}
+.join-reason {color:#ffddba}
+#join-ask button {display:inline-flex;margin-inline:6px}
+#login #join-confirm {color:#ffcfcf}
+#join-secret {display:block;padding:9px;background:#08142388;border-radius:9px;user-select:text;overflow-wrap:anywhere}
 #officer-setup p {margin:14px 0 9px}
 #office-key {display:block;padding:10px 12px;background:#08142388;color:#fff;border-radius:9px;line-height:1.5;letter-spacing:.06em;font-size:14px;user-select:text;overflow-wrap:anywhere}
 #rail {grid-area:1/1/-1/2;display:flex;align-items:center;gap:clamp(14px,3.5vh,42px);flex-direction:column;padding:23px 11px 16px;overflow-y:auto;border-right:1px solid #ffffff12;background:linear-gradient(165deg,#ffffff08,#11151b18)}
@@ -1182,6 +1194,9 @@ button.hb-line,.hb-link {width:100%;border:none;box-shadow:none;background:none;
 #results .hb-active {background:#9ccaff24;box-shadow:0 0 0 1px #afd4ff66}
 #results h3,.hb-dialog h3 {color:var(--accent);font-size:14px;margin:19px 0 8px}
 .hb-dialog {padding:5px 2px;overflow-wrap:anywhere}
+.join-row {display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;border-block-start:1px solid #ffffff20;padding:14px 0}
+.join-row button,.join-row>small {flex-shrink:0}
+.join-row p {margin:4px 0}
 .nt-sample {border-block:1px solid var(--line);margin:14px 0 18px;padding:0 0 15px}
 #nt-note:not(:empty) {display:block;color:#ffcc90;margin:10px 0}
 .cw-panel details {padding:10px 0;border-bottom:1px solid var(--line)}

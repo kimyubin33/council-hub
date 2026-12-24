@@ -194,8 +194,19 @@ pub(super) fn setup_key(uri: &str) -> Result<String> {
 pub async fn google_cancel(window: tauri::Window, login: tauri::State<'_, Login>) -> Result<()> {
     if window.label() == "main" {
         CANCEL.notify_waiters();
-        if let Ok(mut session) = login.session.try_lock() {
+        let token = if let Ok(mut session) = login.session.try_lock() {
             session.enrollment = None;
+            session.team.take()
+        } else {
+            None
+        };
+        if let (Some(server), Some(t)) = (&login.server, token) {
+            let _ = server
+                .http
+                .post(format!("{}/enrollment/logout", server.root))
+                .bearer_auth(t)
+                .send()
+                .await;
         }
     }
     Ok(())

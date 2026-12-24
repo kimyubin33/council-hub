@@ -75,6 +75,7 @@ ids!(
     DepartmentId,
     SessionId,
     InviteId,
+    JoinRequestId,
     RoomId,
     MessageId,
     FileId,

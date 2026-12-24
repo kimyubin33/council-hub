@@ -14,6 +14,19 @@ pub(super) async fn profile(mut a: Actor) -> AuthResult {
         'google_only', password_hash IS NULL OR EXISTS(SELECT FROM current_google_officers WHERE user_id=$1)) FROM users WHERE id=$1")
         .bind(a.user()).fetch_one(&mut *a.tx).await?;
     v["prefs"] = prefs(&mut a).await?;
+    if chair(&a) && !a.member.archived {
+        v["join_review"] = json!(
+            sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS(SELECT FROM current_google_officers
+            WHERE org_id=$1 AND term_id=$2 AND user_id=$3)"
+            )
+            .bind(a.org())
+            .bind(a.term())
+            .bind(a.user())
+            .fetch_one(&mut *a.tx)
+            .await?
+        );
+    }
     if !a.member.archived && (chair(&a) || a.member.can_manage_accounts()) {
         v["departments"]=json!(sqlx::query_scalar::<_,Value>("SELECT jsonb_build_object('id',id,'name',name) FROM departments WHERE org_id=$1 AND term_id=$2 ORDER BY name").bind(a.org()).bind(a.term()).fetch_all(&mut *a.tx).await?);
     }

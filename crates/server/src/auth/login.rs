@@ -18,7 +18,7 @@ pub(super) struct Login {
 }
 
 #[derive(FromRow)]
-struct Account {
+pub(super) struct Account {
     id: Uuid,
     org_id: Uuid,
     password_hash: Option<String>,
@@ -26,7 +26,7 @@ struct Account {
     last_totp_step: Option<i64>,
 }
 
-async fn locked_account(db: &mut PgConnection, id: Uuid) -> AuthResult<Account> {
+pub(super) async fn locked_account(db: &mut PgConnection, id: Uuid) -> AuthResult<Account> {
     sqlx::query_as(
         "SELECT id,org_id,CASE WHEN NOT EXISTS(SELECT FROM current_google_officers o WHERE o.user_id=users.id)
             THEN password_hash END AS password_hash,totp_secret,last_totp_step
@@ -179,7 +179,7 @@ pub(super) async fn second_factor(auth: Auth, Input(input): Input<SecondFactor>)
     Ok(response)
 }
 
-async fn failure(mut tx: Transaction<'_, Postgres>, account: &Account) -> AuthResult {
+pub(super) async fn failure(mut tx: Transaction<'_, Postgres>, account: &Account) -> AuthResult {
     // A correct password alone does not clear failures on a two-factor account.
     let locked: bool = sqlx::query_scalar(
         "UPDATE users SET

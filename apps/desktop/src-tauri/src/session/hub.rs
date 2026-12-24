@@ -10,6 +10,12 @@ pub enum HubCall {
         key: String,
     },
     Invites,
+    JoinInbox,
+    JoinDecision {
+        id: core_types::JoinRequestId,
+        key: String,
+        body: Value,
+    },
     Invite {
         email: String,
         role: Role,
@@ -67,12 +73,21 @@ impl HubCall {
     fn build(&self, s: &Server, token: &str, term: TermId) -> Result<RequestBuilder, &'static str> {
         use HubCall::*;
         if cfg!(target_os = "android")
-            && matches!(self, Invite { .. } | Authorize { .. } | RuleAction { .. })
+            && matches!(
+                self,
+                Invite { .. }
+                    | Authorize { .. }
+                    | RuleAction { .. }
+                    | JoinInbox
+                    | JoinDecision { .. }
+            )
         {
             return Err("이 작업은 데스크톱에서 진행하세요.");
         }
         let (method, path) = match self {
             Home => (Method::GET, "hub".to_owned()),
+            JoinInbox=>(Method::GET,"join-requests".to_owned()),
+            JoinDecision{id,..}=>(Method::POST,format!("join-requests/{id}/decision")),
             Ack{..}=>(Method::PUT,"hub/read".to_owned()),
             Invites=>return Ok(s.get("invites",token)),
             Invite{email,role,department_id}=>return Ok(s.http.post(format!("{}/invites",s.root)).bearer_auth(token)
@@ -113,6 +128,7 @@ impl HubCall {
             .bearer_auth(token);
         Ok(match self {
             Save { key, body, .. }
+            | JoinDecision { key, body, .. }
             | Exams { key, body }
             | Weekly { key, body }
             | CouncilAction { key, body }
@@ -124,6 +140,7 @@ impl HubCall {
                 req.header("Idempotency-Key", key).json(body)
             }
             Save { .. }
+            | JoinDecision { .. }
             | Exams { .. }
             | Weekly { .. }
             | CouncilAction { .. }
@@ -174,6 +191,11 @@ pub async fn hub(
             return Err("SECURITY_FAILED");
         }
         StatusCode::UNAUTHORIZED => return Err(EXPIRED),
+        StatusCode::FORBIDDEN
+            if matches!(request, HubCall::JoinDecision { .. } | HubCall::JoinInbox) =>
+        {
+            return Err("JOIN_DENIED");
+        }
         StatusCode::FORBIDDEN => return Err(REVOKED),
         StatusCode::CONFLICT | StatusCode::NOT_FOUND => return Err("HUB_CONFLICT"),
         StatusCode::BAD_REQUEST => return Err("HUB_INVALID"),

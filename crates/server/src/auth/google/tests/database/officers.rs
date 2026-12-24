@@ -1,6 +1,7 @@
 use super::*;
 use crate::issue_officer;
 use totp_rs::TOTP;
+mod team;
 
 const CLAIM: &str = "/api/v1/enrollment/officer-code";
 const START: &str = "/api/v1/enrollment/totp/start";
@@ -67,7 +68,9 @@ async fn two_officers_enroll_independently_and_relogin_with_totp() -> TestResult
         .await
         .unwrap();
     assert_ne!(chair["code"], vice["code"]);
-    app.attempt(None, "wrong", "other@gmail.com", 401).await;
+    let stranger = app.attempt(None, "wrong", "other@gmail.com", 200).await;
+    assert_eq!(stranger["state"], "new");
+    assert!(stranger.get("officer").is_none() && stranger.get("token").is_none());
     let t = app.attempt(None, "c", LEAD, 200).await;
     assert_eq!(t["code_required"], true);
     assert!(t.get("token").is_none());

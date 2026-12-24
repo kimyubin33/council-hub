@@ -18,6 +18,7 @@ mod receipts;
 mod reviews;
 mod rules;
 mod settings;
+mod team;
 mod updates;
 use crate::{
     api,
@@ -228,6 +229,7 @@ fn password(show: bool) {
 }
 
 fn second_factor(enabled: bool) {
+    team::clear();
     ENROLLMENT.set(ENROLLMENT.get().wrapping_add(1));
     class("login", "enrolling", false);
     for id in [
@@ -395,6 +397,9 @@ fn submit(e: Event) {
     if BUSY.get() {
         return;
     }
+    if team::active() {
+        return team::submit();
+    }
     let error = |field: &str, s: &str| {
         notice("login-error", s);
         focus(field);
@@ -482,6 +487,7 @@ fn authenticate(args: Value) {
             label("login-desc", "초대받은 계정으로 로그인하세요.");
         }
         match reply {
+            Ok(data) if data["team"] == true => team::render(data),
             Ok(data) if data["officer"] == true => officer_screen(&data),
             Ok(data) if data["totp_required"] == true => second_factor(true),
             Ok(data) => match decode(data) {
@@ -491,6 +497,8 @@ fn authenticate(args: Value) {
                     "임기와 권한 정보를 확인할 수 없습니다. 다시 로그인하세요.",
                 ),
             },
+            Err(s) if s == "TEAM_EXPIRED" => team::expired_ticket(),
+            Err(s) if team::active() => notice("login-error", &s),
             Err(s) => {
                 notice("login-error", &s);
                 focus(if google {
@@ -992,8 +1000,9 @@ fn action(id: &str) {
         "demo" if !BUSY.get() => session(Some(Account::preview())),
         "google-login" if !BUSY.get() && GOOGLE.get() => authenticate(json!({"step":"google"})),
         "google-cancel" => cancel_google(),
+        "join-cancel" | "join-confirm" | "join-keep" => team::action(id),
         "back" => {
-            if !by("officer").hidden() {
+            if !by("officer").hidden() || team::active() {
                 cancel_google();
             }
             second_factor(false);
@@ -1129,6 +1138,11 @@ pub fn bind() {
     receipts::bind(&doc);
     reviews::bind(&doc);
     listen(&by("login"), "submit", submit);
+    listen(&by("login"), "input", |_| {
+        if !BUSY.get() {
+            notice("login-error", "");
+        }
+    });
     listen(&doc, "click", |e| {
         if let Some(b) = target(&e).and_then(|el| el.closest("button").ok().flatten()) {
             action(&b.id());

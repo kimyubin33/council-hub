@@ -207,6 +207,17 @@ pub(super) async fn verify(
     {
         return Ok(next);
     }
+    if let Some(next) = super::workspace::join::begin(
+        &auth,
+        attempt.org,
+        &identity.sub,
+        &identity.email,
+        &attempt.device,
+    )
+    .await?
+    {
+        return Ok(next);
+    }
     login::google(&auth, attempt.org, &identity.sub, &attempt.device).await
 }
 

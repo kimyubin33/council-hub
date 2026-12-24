@@ -7,6 +7,7 @@ mod cloud_chat;
 mod council;
 mod files;
 mod hub;
+pub(super) mod join;
 pub(crate) mod meeting;
 pub mod push;
 mod records;
@@ -54,6 +55,7 @@ pub(super) fn routes() -> Router<Option<Auth>> {
         .merge(calendar::routes())
         .merge(cloud_chat::routes())
         .merge(hub::routes())
+        .merge(join::routes())
         .merge(council::routes())
         .merge(rules::routes())
         .merge(meeting::routes())
@@ -125,6 +127,7 @@ struct Filters {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Target {
+    join_id: Option<Uuid>,
     task_id: Option<Uuid>,
     event_id: Option<Uuid>,
     meeting_id: Option<core_types::MeetingId>,

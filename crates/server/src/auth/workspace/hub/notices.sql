@@ -82,6 +82,14 @@ WITH ai_warning AS (
  JOIN users u ON u.id=d.absent JOIN users p ON p.id=d.delegate
  WHERE l.org_id=$1 AND l.term_id=$2 AND l.action IN ('DELEGATION_STARTED','DELEGATION_ENDED')
  AND ($5 OR $4 OR $3 IN(d.delegate,d.absent))
+ UNION ALL
+ SELECT 'join-'||j.id||'-'||j.version,'join',
+   CASE j.state WHEN 'pending' THEN '새 가입 신청' WHEN 'approved' THEN '가입 승인 완료' ELSE '가입 신청 반려' END,
+   j.department_name||' · '||to_char(coalesce(j.resolved_at,j.submitted_at) AT TIME ZONE 'Asia/Seoul','MM-DD HH24:MI'),NULL
+ FROM join_requests j
+ WHERE $5 AND j.org_id=$1 AND j.term_id=$2 AND
+   ((j.state='pending' AND j.expires_at>clock_timestamp()) OR j.state IN ('approved','rejected'))
+ AND EXISTS(SELECT FROM current_google_officers o WHERE o.org_id=$1 AND o.term_id=$2 AND o.user_id=$3)
 )
 SELECT to_jsonb(n)||jsonb_build_object('read',r.notice IS NOT NULL)
 FROM notices n LEFT JOIN work_notice_reads r ON r.org_id=$1 AND r.term_id=$2 AND r.user_id=$3 AND r.notice=n.key

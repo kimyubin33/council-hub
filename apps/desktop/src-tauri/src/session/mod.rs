@@ -9,6 +9,8 @@ pub mod google;
 pub mod hub;
 pub mod notifications;
 pub mod offline;
+#[cfg(not(target_os = "android"))]
+pub mod team;
 use core_types::{
     DocumentId, OrgId, TermId, UserId,
     workspace::{Profile, Read, Response, Rooms, Terms, Workspace},
@@ -34,6 +36,8 @@ struct Credentials {
     challenge: Option<String>,
     #[cfg(not(target_os = "android"))]
     enrollment: Option<String>,
+    #[cfg(not(target_os = "android"))]
+    team: Option<String>,
     token: Option<String>,
     user: Option<UserId>,
     term: Option<TermId>,
@@ -738,6 +742,10 @@ pub enum Input {
     #[cfg(not(target_os = "android"))]
     Google,
     #[cfg(not(target_os = "android"))]
+    Team {
+        request: team::Request,
+    },
+    #[cfg(not(target_os = "android"))]
     Officer {
         code: String,
         password: Option<String>,
@@ -784,7 +792,17 @@ pub async fn sign_in(
     if !officer {
         state.enrollment = None;
     }
+    #[cfg(not(target_os = "android"))]
+    let joining = matches!(input, Input::Team { .. });
+    #[cfg(not(target_os = "android"))]
+    if !joining {
+        state.team = None;
+    }
     let request = match input {
+        #[cfg(not(target_os = "android"))]
+        Input::Team { request } => {
+            request.build(server, state.team.as_deref().ok_or("TEAM_EXPIRED")?)
+        }
         #[cfg(not(target_os = "android"))]
         Input::Google => {
             state.challenge = None;
@@ -829,7 +847,23 @@ pub async fn sign_in(
                 .json(&json!({"challenge":challenge,"code":code}))
         }
     };
+    #[cfg(target_os = "android")]
     let response = send(request, via_google, officer).await?;
+    #[cfg(not(target_os = "android"))]
+    let response = if joining {
+        team::send(request).await?
+    } else {
+        send(request, via_google, officer).await?
+    };
+    #[cfg(not(target_os = "android"))]
+    if response["team"] == true && (via_google || joining) {
+        state.challenge = None;
+        return team::screen(&mut state, response);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        state.team = None;
+    }
     #[cfg(not(target_os = "android"))]
     if response["officer"] == true && (via_google || officer) {
         state.challenge = None;

@@ -2,11 +2,11 @@
 
 2026년 12월 23일 기준으로 [Windows 데스크톱 앱](../apps/desktop/README.md)에서 시험 서버에 로그인해 임기별 방과 공식 기록을 조회할 수 있다. [로그인](screenshots/login.png) · [체험용 현황](screenshots/home.png) · [기획부 방](screenshots/rooms.png) · [홍보부 공식 서류](screenshots/records.png) 화면은 가상 자료로 촬영했다.
 
-## 12월 24일 · 배포 페이지와 Google 로그인 2차
+## 12월 24일 · 배포 페이지와 Google 로그인 3차
 
 [Windows 다운로드 페이지](https://kimyubin33.github.io/council-hub/)에서 GitHub 로그인 없이 alpha.3 설치 파일과 무설치 ZIP을 받을 수 있다. GitHub Pages에서 프로젝트가 직접 제공한다.
 
-개발 소스에서 [기존 부장 계정 연결과 Google 로그인](google-login.md), [학회장·부학회장 개인별 코드 발급과 첫 등록](officer-enrollment.md)을 시험할 수 있다. 모의 Google 인증과 임시 PostgreSQL로 확인했다. 실제 Google 데스크톱 클라이언트 시험과 [팀원 가입 심사](design/google-join.md)가 남아 있다. 공개판에는 이 변경이 포함되지 않는다.
+개발 소스에서 [기존 부장 계정 연결과 Google 로그인](google-login.md), [학회장·부학회장 개인별 코드 발급과 첫 등록](officer-enrollment.md), [팀원 가입 신청과 심사](team-join.md)를 시험할 수 있다. 학회장 또는 부학회장 한 명이 승인하면 가입이 확정된다. 모의 Google 인증과 임시 PostgreSQL로 확인했다. 실제 Google 계정 시험과 [기존 계정·구버전 전환 검증](design/google-join.md)이 남아 있다. 공개판에는 이 변경이 포함되지 않는다.
 
 ## 7-2 Windows 업데이트
 

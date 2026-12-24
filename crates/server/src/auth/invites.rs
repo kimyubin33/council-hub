@@ -315,6 +315,9 @@ pub(super) async fn accept(
     super::workspace::approval::allow_grant(&mut tx, org, invite.term_id).await?;
     super::officers::check_invite(&mut tx, org, invite.term_id, &invite.email, &invite.role)
         .await?;
+    if let Some(dept) = invite.department_id {
+        super::workspace::join::check_capacity(&mut tx, org, invite.term_id, dept).await?;
+    }
     let changed = sqlx::query(
         "UPDATE invites SET accepted_at=clock_timestamp(),totp_secret=NULL
         WHERE id=$1 AND accepted_at IS NULL AND expires_at>clock_timestamp()",

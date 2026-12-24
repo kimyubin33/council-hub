@@ -4,6 +4,7 @@ use crate::{
     meeting::{esc, raw, rows},
 };
 use web_sys::HtmlSelectElement;
+mod admissions;
 pub(super) mod council;
 mod settings;
 mod weekly;
@@ -83,6 +84,7 @@ pub(super) fn error(s: &str) {
         }
         "HUB_CONFLICT" => "다른 기기에서 변경되었거나 대상이 없습니다. 목록을 새로고침하세요.",
         "SECURITY_FAILED" => "현재 비밀번호와 새 인증 코드를 확인하세요.",
+        "JOIN_DENIED" => "현재 임원의 직책과 2단계 인증, 결재 대행 상태를 확인하세요.",
         "HUB_INVALID" => "입력한 값과 선택 항목을 확인하세요.",
         _ => "서버 응답을 받지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.",
     };
@@ -426,6 +428,7 @@ pub(super) fn handle(id: &str) -> bool {
     };
     match key {
         _ if key.starts_with("c-") => council::handle(&key[2..]),
+        _ if key.starts_with("join-") => admissions::handle(key),
         "tasks" | "new-top" | "cancel" | "side" | "deadline" => open_tasks(),
         _ if key.starts_with("notice-") => {
             if let Ok(i) = key[7..].parse::<usize>()
@@ -445,6 +448,9 @@ pub(super) fn handle(id: &str) -> bool {
                 if let Ok(id) = raw(&v["expense"]).parse() {
                     alerts::close();
                     receipts::from_calendar(id);
+                } else if v["kind"] == "join" && !cfg!(feature = "mobile") {
+                    alerts::close();
+                    admissions::inbox("");
                 } else if v["kind"] == "ai" {
                     alerts::close();
                     popup(
