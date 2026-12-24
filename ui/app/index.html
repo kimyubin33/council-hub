@@ -76,6 +76,23 @@
           <label for="password">비밀번호</label>
           <div class="field"><svg aria-hidden="true"><use href="#i-key"/></svg><input id="password" type="password" placeholder="비밀번호" maxlength="1024" autocomplete="current-password" required><button type="button" id="show-password" class="icon" title="비밀번호 표시" aria-label="비밀번호 표시" ><svg aria-hidden="true"><use href="#i-eye"/></svg></button></div>
         </div>
+        <div id="officer" hidden>
+          <p id="officer-term"></p>
+          <small id="office-time"></small>
+          <div id="officer-claim" hidden>
+            <label for="office-code">개인별 일회용 코드</label>
+            <div class="field"><input id="office-code" type="password" placeholder="영문과 숫자 16자리" maxlength="24" autocomplete="off" spellcheck="false"></div>
+            <div id="office-existing" hidden>
+              <label for="office-password">기존 학생회 업무실 비밀번호</label>
+              <div class="field"><input id="office-password" type="password" placeholder="기존 계정 확인용" maxlength="1024" autocomplete="off"></div>
+            </div>
+            <label id="office-consent-text"><input id="office-consent" type="checkbox">소속 및 직책 확인에 이름, Google 계정 식별자와 이메일을 사용하는 데 동의합니다.</label>
+          </div>
+          <div id="officer-setup" hidden>
+            <p>인증 앱에서 <strong>설정 키 입력</strong>을 선택하고 아래 키를 등록하세요. 이 키는 다른 사람과 공유하지 마세요.</p>
+            <code id="office-key"></code>
+          </div>
+        </div>
         <div id="second-factor" hidden>
           <label for="code">인증번호</label>
           <div class="field"><svg aria-hidden="true"><use href="#i-key"/></svg><input id="code" type="text" inputmode="numeric" placeholder="6자리 인증번호" maxlength="6" autocomplete="one-time-code"></div>

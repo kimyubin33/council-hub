@@ -32,6 +32,8 @@ struct Credentials {
     cache: Option<std::sync::Arc<offline::Channel>>,
     stream: notifications::Stream,
     challenge: Option<String>,
+    #[cfg(not(target_os = "android"))]
+    enrollment: Option<String>,
     token: Option<String>,
     user: Option<UserId>,
     term: Option<TermId>,
@@ -709,12 +711,18 @@ impl Login {
     }
 }
 
-async fn send(request: RequestBuilder, google: bool) -> Result<Value, &'static str> {
+async fn send(request: RequestBuilder, google: bool, officer: bool) -> Result<Value, &'static str> {
     let reply = request.send().await.map_err(|_| NETWORK)?;
     match reply.status() {
         StatusCode::OK => reply.json().await.map_err(|_| BAD_DATA),
+        StatusCode::FORBIDDEN if officer => {
+            Err("등록을 진행할 수 없습니다. 5회 실패했다면 15분 뒤 다시 로그인하세요.")
+        }
+        StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST if officer => Err(
+            "입력한 정보와 유효 시간을 확인하세요. 등록이 중단됐다면 같은 Google 계정으로 다시 로그인하세요.",
+        ),
         StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST if google => Err(
-            "Google 인증을 확인하지 못했습니다. 먼저 기존 계정으로 로그인한 뒤 계정 보안에서 Google 계정을 연결하세요.",
+            "등록 대상이거나 연결된 Google 계정인지 확인하세요. 임원은 등록 기한이 지났다면 담당자에게 재발급을 요청하세요.",
         ),
         StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST => {
             Err("로그인 정보를 확인해 주세요. 반복해서 실패하면 계정이 일시적으로 잠깁니다.")
@@ -729,6 +737,12 @@ async fn send(request: RequestBuilder, google: bool) -> Result<Value, &'static s
 pub enum Input {
     #[cfg(not(target_os = "android"))]
     Google,
+    #[cfg(not(target_os = "android"))]
+    Officer {
+        code: String,
+        password: Option<String>,
+        consent: bool,
+    },
     Password {
         email: String,
         password: String,
@@ -761,11 +775,38 @@ pub async fn sign_in(
     let via_google = matches!(input, Input::Google);
     #[cfg(target_os = "android")]
     let via_google = false;
+    #[cfg(not(target_os = "android"))]
+    let officer = matches!(input, Input::Officer { .. })
+        || (matches!(input, Input::Code { .. }) && state.enrollment.is_some());
+    #[cfg(target_os = "android")]
+    let officer = false;
+    #[cfg(not(target_os = "android"))]
+    if !officer {
+        state.enrollment = None;
+    }
     let request = match input {
         #[cfg(not(target_os = "android"))]
         Input::Google => {
             state.challenge = None;
             google::authorize(server, None).await?
+        }
+        #[cfg(not(target_os = "android"))]
+        Input::Officer {
+            code,
+            password,
+            consent,
+        } => {
+            let enrollment = state.enrollment.as_deref().ok_or(EXPIRED)?;
+            server.http.post(format!("{}/enrollment/officer-code",server.root))
+                .json(&json!({"enrollment":enrollment,"code":code,"password":password,"consent":consent}))
+        }
+        #[cfg(not(target_os = "android"))]
+        Input::Code { code } if officer => {
+            let enrollment = state.enrollment.as_deref().ok_or(EXPIRED)?;
+            server
+                .http
+                .post(format!("{}/enrollment/totp/confirm", server.root))
+                .json(&json!({"enrollment":enrollment,"code":code}))
         }
         Input::Password { email, password } => {
             #[cfg(target_os = "android")]
@@ -788,7 +829,33 @@ pub async fn sign_in(
                 .json(&json!({"challenge":challenge,"code":code}))
         }
     };
-    let response = send(request, via_google).await?;
+    let response = send(request, via_google, officer).await?;
+    #[cfg(not(target_os = "android"))]
+    if response["officer"] == true && (via_google || officer) {
+        state.challenge = None;
+        state.enrollment = Some(response["enrollment"].as_str().ok_or(BAD_DATA)?.to_owned());
+        let mut screen = json!({"officer":true,"role":response["role"],"term":response["term"],
+            "expires_in":response["expires_in"],"password_required":response["password_required"],"code_required":response["code_required"]});
+        if response["code_required"] == false {
+            let start = server
+                .http
+                .post(format!("{}/enrollment/totp/start", server.root))
+                .json(&json!({"enrollment":state.enrollment}));
+            let setup = send(start, false, true).await?;
+            if setup["officer_totp"] != true {
+                return Err(BAD_DATA);
+            }
+            screen["expires_in"] = setup["expires_in"].clone();
+            if let Some(uri) = setup["uri"].as_str() {
+                screen["setup_key"] = json!(google::setup_key(uri)?);
+            }
+        }
+        return Ok(screen);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        state.enrollment = None;
+    }
     if response["totp_required"] == true {
         state.challenge = Some(response["challenge"].as_str().ok_or(BAD_DATA)?.to_owned());
         return Ok(json!({"totp_required":true}));

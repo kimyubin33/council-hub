@@ -21,14 +21,15 @@ pub(super) struct Login {
 struct Account {
     id: Uuid,
     org_id: Uuid,
-    password_hash: String,
+    password_hash: Option<String>,
     totp_secret: Option<Vec<u8>>,
     last_totp_step: Option<i64>,
 }
 
 async fn locked_account(db: &mut PgConnection, id: Uuid) -> AuthResult<Account> {
     sqlx::query_as(
-        "SELECT id,org_id,password_hash,totp_secret,last_totp_step
+        "SELECT id,org_id,CASE WHEN NOT EXISTS(SELECT FROM current_google_officers o WHERE o.user_id=users.id)
+            THEN password_hash END AS password_hash,totp_secret,last_totp_step
         FROM users WHERE id=$1 AND disabled_at IS NULL
         AND (locked_until IS NULL OR locked_until <= clock_timestamp()) FOR NO KEY UPDATE",
     )
@@ -64,7 +65,8 @@ pub(super) async fn password(auth: Auth, Input(input): Input<Login>) -> AuthResu
     let org = Uuid::from(input.org_id);
     let row: Option<(Uuid, String)> = sqlx::query_as(
         "SELECT id,password_hash FROM users
-        WHERE org_id=$1 AND lower(email)=lower($2) AND disabled_at IS NULL
+        WHERE org_id=$1 AND lower(email)=lower($2) AND disabled_at IS NULL AND password_hash IS NOT NULL
+        AND NOT EXISTS(SELECT FROM current_google_officers o WHERE o.user_id=users.id)
         AND (locked_until IS NULL OR locked_until <= clock_timestamp())",
     )
     .bind(org)
@@ -79,7 +81,7 @@ pub(super) async fn password(auth: Auth, Input(input): Input<Login>) -> AuthResu
     let (id, hash) = row.ok_or(FAILED)?;
     let mut tx = auth.pool.begin().await?;
     let account = locked_account(&mut tx, id).await?;
-    if account.org_id != org || account.password_hash != hash {
+    if account.org_id != org || account.password_hash.as_ref() != Some(&hash) {
         return Err(FAILED);
     }
     if !matches {
@@ -95,7 +97,9 @@ pub(super) async fn google(auth: &Auth, org: Uuid, subject: &str, device: &str) 
     let id: Uuid = sqlx::query_scalar(
         "SELECT user_id FROM google_identities g WHERE org_id=$1 AND subject=$2
          AND NOT EXISTS (SELECT FROM current_memberships m WHERE (m.org_id,m.user_id)=(g.org_id,g.user_id)
-           AND m.role NOT IN ('DEPT_LEAD','TREASURER')) FOR SHARE"
+           AND m.role NOT IN ('DEPT_LEAD','TREASURER')
+           AND NOT EXISTS(SELECT FROM current_google_officers o WHERE o.user_id=m.user_id AND o.term_id=m.term_id))
+         FOR SHARE OF g"
     )
     .bind(org).bind(subject).fetch_optional(&mut *tx).await?.ok_or(FAILED)?;
     let account = locked_account(&mut tx, id).await?;

@@ -106,6 +106,7 @@ pub(super) struct Verify {
 }
 #[derive(Deserialize)]
 struct Identity {
+    hd: Option<String>,
     sub: String,
     email: String,
     email_verified: bool,
@@ -192,6 +193,20 @@ pub(super) async fn verify(
 ) -> AuthResult {
     let Extension(google) = provider.ok_or(UNAVAILABLE)?;
     let (attempt, identity) = google.0.complete(input, None).await?;
+    let hosted = identity.email.to_ascii_lowercase().ends_with("@gmail.com")
+        || identity.hd.as_deref().is_some_and(|v| !v.is_empty());
+    if let Some(next) = super::officers::begin(
+        &auth,
+        attempt.org,
+        &identity.sub,
+        &identity.email,
+        hosted,
+        &attempt.device,
+    )
+    .await?
+    {
+        return Ok(next);
+    }
     login::google(&auth, attempt.org, &identity.sub, &attempt.device).await
 }
 

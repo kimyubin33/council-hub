@@ -45,13 +45,37 @@ async fn main() -> Result<(), Box<dyn Error>> {
             println!("장부 DB 권한과 마이그레이션 이력을 확인했습니다.");
             return Ok(());
         }
+        if command == "issue-officer" || command == "officer-trial" {
+            let db = pool.as_ref().ok_or("DATABASE_URL이 필요합니다.")?;
+            if !db::migrations_match(db).await? {
+                return Err("DB 마이그레이션이 필요합니다.".into());
+            }
+            let result = if command == "officer-trial" {
+                if config.environment != "development" {
+                    return Err("빈 개발용 DB에서만 준비할 수 있습니다.".into());
+                }
+                server::officer_trial(db).await
+            } else {
+                use std::io::Read;
+                let mut input = String::new();
+                std::io::stdin().take(8193).read_to_string(&mut input)?;
+                if input.len() > 8192 {
+                    return Err("입력이 너무 깁니다.".into());
+                }
+                server::issue_officer(db, input.trim_start_matches('\u{feff}')).await
+            }
+            .map_err(|e| e.0.message())?;
+            db.close().await;
+            println!("{}", serde_json::to_string_pretty(&result)?);
+            return Ok(());
+        }
         if !(command == "seed"
             || command == "bootstrap-dev"
             || command == "seed-settings"
             || command == "seed-expenses")
         {
             return Err(
-                "지원하는 명령은 check-db, seed, seed-settings, seed-expenses, bootstrap-dev입니다.".into(),
+                "지원하는 명령은 check-db, seed, seed-settings, seed-expenses, bootstrap-dev, officer-trial, issue-officer입니다.".into(),
             );
         }
         if config.environment != "development" {
@@ -149,9 +173,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
     } else {
         None
     };
-    let result = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await;
+    let result = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await;
     if let Some(push) = push {
         push.abort();
         let _ = push.await;

@@ -26,6 +26,10 @@ pub(super) fn token() -> AuthResult<String> {
     Ok(BASE64URL_NOPAD.encode(&random::<32>()?))
 }
 
+pub(super) fn officer_code() -> AuthResult<String> {
+    Ok(data_encoding::BASE32_NOPAD.encode(&random::<10>()?))
+}
+
 pub(super) fn fingerprint(value: &str) -> Vec<u8> {
     digest(&SHA256, value.as_bytes()).as_ref().to_vec()
 }

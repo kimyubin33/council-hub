@@ -6,6 +6,7 @@ use axum::{
 };
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower::ServiceExt;
+mod officers;
 
 struct App {
     router: Router,
@@ -14,7 +15,11 @@ struct App {
 }
 impl App {
     async fn request(&self, path: &str, session: Option<&str>, body: Value, status: u16) -> Value {
-        let mut builder = Request::builder().uri(format!("/api/v1/auth/google{path}"));
+        let mut builder = Request::builder().uri(if path.starts_with("/api/v1/") {
+            path.to_owned()
+        } else {
+            format!("/api/v1/auth/google{path}")
+        });
         if !body.is_null() {
             builder = builder
                 .method("POST")
@@ -85,10 +90,7 @@ impl App {
     }
 }
 
-#[tokio::test]
-#[ignore = "requires disposable TEST_DATABASE_URL"]
-async fn explicit_link_preserves_membership_and_two_factor()
--> Result<(), Box<dyn std::error::Error>> {
+async fn database() -> Result<(PgPool, String, PgPool), Box<dyn std::error::Error>> {
     let url = std::env::var("TEST_DATABASE_URL")?;
     let schema = format!("google_{}", Uuid::now_v7().simple());
     let init = PgPool::connect(&url).await?;
@@ -107,6 +109,14 @@ async fn explicit_link_preserves_membership_and_two_factor()
         .connect(&url)
         .await?;
     db::MIGRATOR.run(&pool).await?;
+    Ok((init, schema, pool))
+}
+
+#[tokio::test]
+#[ignore = "requires disposable TEST_DATABASE_URL"]
+async fn explicit_link_preserves_membership_and_two_factor()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (init, schema, pool) = database().await?;
     let key = crate::TotpKey::from_hex(&"9f".repeat(32))?;
     let seed = crate::seed_dev(&pool, &key).await.unwrap();
     let (google, token) = mock_google().await;

@@ -1,6 +1,6 @@
 # Google 로그인과 팀원 가입 승인 설계
 
-2026년 12월 24일 · 설계 검토용 · [화면 시안](google-join.html) · [현재 배포본의 인증 방식](../auth.md) · [1차 개발판 시험](../google-login.md)
+2026년 12월 24일 · 설계 검토용 · [화면 시안](google-join.html) · [현재 배포본의 인증 방식](../auth.md) · [1차 Google 로그인](../google-login.md) · [2차 임원 등록](../officer-enrollment.md)
 
 > **팀원은 Google 계정으로 신청하고, 학회장 또는 부학회장 한 명이 승인하면 가입이 확정된다.** 학회장과 부학회장만 임기 첫 등록 때 개인별 직책 코드를 쓴다. 현재 공개된 Windows alpha.3에는 아직 적용되지 않았다.
 

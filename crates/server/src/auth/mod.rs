@@ -4,6 +4,7 @@ mod development;
 mod google;
 mod invites;
 mod login;
+mod officers;
 mod sessions;
 mod workspace;
 
@@ -11,6 +12,7 @@ pub use crypto::TotpKey;
 pub use development::{seed_dev, seed_expenses_dev, seed_settings_dev};
 pub use google::Google;
 pub use invites::bootstrap_dev;
+pub use officers::{issue_officer, officer_trial};
 pub use workspace::approval::sweep_notifications;
 pub use workspace::meeting::sweep_minutes;
 pub use workspace::push;
@@ -61,6 +63,9 @@ pub(super) fn routes(pool: Option<PgPool>, key: Option<TotpKey>) -> Router<Optio
         .route("/api/v1/auth/google/verify", post(google::verify))
         .route("/api/v1/auth/google/link/start", post(google::link_start))
         .route("/api/v1/auth/google/link/verify", post(google::link_verify))
+        .route("/api/v1/enrollment/officer-code", post(officers::consume))
+        .route("/api/v1/enrollment/totp/start", post(officers::start))
+        .route("/api/v1/enrollment/totp/confirm", post(officers::confirm))
         .route("/api/v1/auth/totp", post(login::second_factor))
         .route("/api/v1/auth/security", post(login::security::change))
         .route("/api/v1/auth/logout", post(sessions::logout))

@@ -20,7 +20,7 @@ pub(super) struct Proposal {
     department_id: Option<DepartmentId>,
 }
 
-fn email(value: &str) -> AuthResult<String> {
+pub(super) fn email(value: &str) -> AuthResult<String> {
     let value = nonempty(value, 254)?;
     let (local, domain) = value.split_once('@').ok_or(INVALID)?;
     if !value.is_ascii()
@@ -75,6 +75,14 @@ async fn issue(
     proposal: Proposal,
 ) -> AuthResult<Value> {
     let address = email(&proposal.email)?;
+    super::officers::check_invite(
+        db,
+        org,
+        proposal.term_id.into(),
+        &address,
+        json!(proposal.role).as_str().ok_or(INTERNAL)?,
+    )
+    .await?;
     if matches!(proposal.role, Role::Treasurer | Role::DeptLead) != proposal.department_id.is_some()
     {
         return Err(INVALID);
@@ -305,6 +313,8 @@ pub(super) async fn accept(
     let user = invite.account_id;
     let org = invite.org_id;
     super::workspace::approval::allow_grant(&mut tx, org, invite.term_id).await?;
+    super::officers::check_invite(&mut tx, org, invite.term_id, &invite.email, &invite.role)
+        .await?;
     let changed = sqlx::query(
         "UPDATE invites SET accepted_at=clock_timestamp(),totp_secret=NULL
         WHERE id=$1 AND accepted_at IS NULL AND expires_at>clock_timestamp()",

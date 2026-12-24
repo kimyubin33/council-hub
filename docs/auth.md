@@ -1,6 +1,6 @@
 # 초대부터 로그아웃까지
 
-> 현재 [Windows 공개판](https://kimyubin33.github.io/council-hub/)의 인증 절차다. 개발 소스에서는 선택적으로 [기존 계정의 Google 로그인](google-login.md)을 시험할 수 있다. 임원 등록과 가입 승인 절차는 [설계](design/google-join.md)와 [화면 시안](design/google-join.html)에서 확인할 수 있다.
+> 현재 [Windows 공개판](https://kimyubin33.github.io/council-hub/)의 인증 절차다. 개발 소스에서는 [기존 계정의 Google 로그인](google-login.md)과 [임원 첫 등록](officer-enrollment.md)을 시험할 수 있다. 팀원 가입 승인 절차는 [설계](design/google-join.md)와 [화면 시안](design/google-join.html)에서 확인할 수 있다.
 
 1-4에서 구현한 [인증 서버](../crates/server/src/auth/mod.rs)의 사용법이다. 지금은 로컬 시험용이다. [데스크톱 로그인](../apps/desktop/README.md)은 이 서버와 연결할 수 있다. 브라우저 시안은 독립적으로 동작한다. 실제 학생의 정보나 운영용 비밀번호를 입력하지 않는다.
 

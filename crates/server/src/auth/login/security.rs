@@ -43,10 +43,14 @@ pub(in crate::auth) async fn change(
         if p.is_empty() || p.len() > 1024 {
             return Err(INVALID);
         }
-        let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id=$1")
-            .bind(id)
-            .fetch_one(&auth.pool)
-            .await?;
+        let hash: String = sqlx::query_scalar(
+            "SELECT password_hash FROM users WHERE id=$1 AND password_hash IS NOT NULL
+              AND NOT EXISTS(SELECT FROM current_google_officers o WHERE o.user_id=$1)",
+        )
+        .bind(id)
+        .fetch_optional(&auth.pool)
+        .await?
+        .ok_or(FAILED)?;
         Some((
             crypto::matches_password(p.clone(), Some(hash.clone())).await?,
             hash,
@@ -69,7 +73,7 @@ pub(in crate::auth) async fn change(
         AND last_used_at>clock_timestamp()-make_interval(days=>council_setting(org_id,'session_days')) FOR UPDATE")
         .bind(session.id).bind(id).fetch_optional(&mut *tx).await?.unwrap_or(false){return Err(FAILED);}
     if let Some((ok, h)) = checked {
-        if h != account.password_hash {
+        if account.password_hash.as_ref() != Some(&h) {
             return Err(FAILED);
         }
         if !ok {

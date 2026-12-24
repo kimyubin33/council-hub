@@ -180,11 +180,25 @@ pub(super) async fn authorize(server: &Server, token: Option<&str>) -> Result<Re
             result.map_err(|_|"Google 로그인 시간이 만료됐습니다. 다시 시도해 주세요.")?,
     }
 }
-#[tauri::command]
-pub async fn google_cancel(window: tauri::Window) {
-    if window.label() == "main" {
-        CANCEL.notify_waiters()
+pub(super) fn setup_key(uri: &str) -> Result<String> {
+    let url = Url::parse(uri).map_err(|_| BAD_DATA)?;
+    if url.scheme() != "otpauth" || url.host_str() != Some("totp") {
+        return Err(BAD_DATA);
     }
+    url.query_pairs()
+        .find_map(|(k, v)| (k == "secret").then(|| v.into_owned()))
+        .filter(|v| v.len() == 32 && data_encoding::BASE32_NOPAD.decode(v.as_bytes()).is_ok())
+        .ok_or(BAD_DATA)
+}
+#[tauri::command]
+pub async fn google_cancel(window: tauri::Window, login: tauri::State<'_, Login>) -> Result<()> {
+    if window.label() == "main" {
+        CANCEL.notify_waiters();
+        if let Ok(mut session) = login.session.try_lock() {
+            session.enrollment = None;
+        }
+    }
+    Ok(())
 }
 #[tauri::command]
 pub async fn google_available(login: tauri::State<'_, Login>) -> Result<bool> {
@@ -229,6 +243,16 @@ pub async fn google_link(window: tauri::Window, login: tauri::State<'_, Login>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn setup_only_returns_the_manual_key() {
+        let key = "A".repeat(32);
+        assert_eq!(
+            setup_key(&format!("otpauth://totp/test?secret={key}&issuer=test")),
+            Ok(key)
+        );
+        assert!(setup_key("otpauth://totp/test?secret=bad").is_err());
+        assert!(setup_key("https://example.test/?secret=bad").is_err());
+    }
     #[test]
     fn callback_checks_loopback_state_and_duplicates() {
         let parse = |s: &str| {

@@ -10,7 +10,8 @@ pub(in crate::auth::workspace) async fn prefs(a: &mut Actor) -> AuthResult<Value
     )
 }
 pub(super) async fn profile(mut a: Actor) -> AuthResult {
-    let mut v:Value=sqlx::query_scalar("SELECT jsonb_build_object('name',name,'email',email,'totp',totp_secret IS NOT NULL) FROM users WHERE id=$1")
+    let mut v:Value=sqlx::query_scalar("SELECT jsonb_build_object('name',name,'email',email,'totp',totp_secret IS NOT NULL,
+        'google_only', password_hash IS NULL OR EXISTS(SELECT FROM current_google_officers WHERE user_id=$1)) FROM users WHERE id=$1")
         .bind(a.user()).fetch_one(&mut *a.tx).await?;
     v["prefs"] = prefs(&mut a).await?;
     if !a.member.archived && (chair(&a) || a.member.can_manage_accounts()) {

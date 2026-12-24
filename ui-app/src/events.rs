@@ -41,6 +41,7 @@ thread_local! {
     static BUSY: Cell<bool> = const { Cell::new(false) };
     static CONFIGURED:Cell<bool> = const {Cell::new(false)};
     static GOOGLE: Cell<bool> = const { Cell::new(false) };
+    static ENROLLMENT: Cell<u64> = const { Cell::new(0) };
 }
 
 fn render(view: &View, reset: bool) {
@@ -227,6 +228,22 @@ fn password(show: bool) {
 }
 
 fn second_factor(enabled: bool) {
+    ENROLLMENT.set(ENROLLMENT.get().wrapping_add(1));
+    class("login", "enrolling", false);
+    for id in [
+        "officer",
+        "officer-claim",
+        "officer-setup",
+        "office-existing",
+    ] {
+        visible(id, false);
+    }
+    label("office-key", "");
+    label("officer-term", "");
+    label("office-time", "");
+    input("office-code").set_value("");
+    input("office-password").set_value("");
+    input("office-consent").set_checked(false);
     visible("second-factor", enabled);
     visible("back", enabled);
     visible("demo", !enabled);
@@ -259,6 +276,100 @@ fn second_factor(enabled: bool) {
         focus("code");
     }
 }
+fn officer_screen(data: &Value) {
+    let claim = data["code_required"] == true;
+    second_factor(!claim);
+    class("login", "enrolling", true);
+    for id in ["demo", "credentials", "google-login"] {
+        visible(id, false);
+    }
+    visible("back", true);
+    visible("officer", true);
+    visible("officer-claim", claim);
+    visible(
+        "office-existing",
+        claim && data["password_required"] == true,
+    );
+    let role = match data["role"].as_str() {
+        Some("PRESIDENT") => "학회장",
+        Some("VICE_PRESIDENT") => "부학회장",
+        _ => {
+            second_factor(false);
+            notice("login-error", "직책 정보를 확인할 수 없습니다.");
+            return;
+        }
+    };
+    label(
+        "officer-term",
+        &format!("{} · {role}", data["term"].as_str().unwrap_or_default()),
+    );
+    if claim {
+        label("login-title", "임원 첫 등록");
+        label(
+            "login-desc",
+            "임기와 직책을 확인한 뒤 본인에게 전달된 코드를 입력하세요.",
+        );
+        label("submit", "코드 확인");
+        focus("office-code");
+    } else {
+        if let Some(key) = data["setup_key"].as_str() {
+            visible("officer-setup", true);
+            label("office-key", key);
+            label("login-title", "인증 앱 등록");
+            label(
+                "login-desc",
+                "새 키를 등록하고 6자리 인증번호를 입력하세요.",
+            );
+        } else {
+            label(
+                "login-desc",
+                "기존 인증 앱에 표시된 6자리 번호를 입력하세요.",
+            );
+        }
+        label("submit", "직책 활성화 및 로그인");
+        focus("code");
+    }
+    let epoch = ENROLLMENT.get();
+    let seconds = data["expires_in"].as_u64().unwrap_or(600).min(600);
+    let until = js_sys::Date::now() + seconds as f64 * 1000.0;
+    spawn_local(async move {
+        while ENROLLMENT.get() == epoch {
+            let remaining = ((until - js_sys::Date::now()) / 1000.0).ceil().max(0.0) as u64;
+            label(
+                "office-time",
+                &format!(
+                    "남은 입력 시간  {}분 {:02}초",
+                    remaining / 60,
+                    remaining % 60
+                ),
+            );
+            if remaining == 0 {
+                label("office-key", "");
+                if !BUSY.get() {
+                    break;
+                }
+            }
+            let _ =
+                wasm_bindgen_futures::JsFuture::from(js_sys::Promise::new(&mut |resolve, _| {
+                    let _ = window()
+                        .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, 1000);
+                }))
+                .await;
+        }
+        if ENROLLMENT.get() == epoch {
+            cancel_google();
+            second_factor(false);
+            notice(
+                "login-error",
+                if claim {
+                    "입력 시간이 지났습니다. 같은 Google 계정으로 다시 로그인하세요."
+                } else {
+                    "등록 시간이 지났습니다. 임원 코드를 재발급받으세요."
+                },
+            );
+        }
+    });
+}
 fn busy(value: bool) {
     BUSY.set(value);
     for id in [
@@ -270,6 +381,9 @@ fn busy(value: bool) {
         "code",
         "show-password",
         "google-login",
+        "office-code",
+        "office-password",
+        "office-consent",
     ] {
         let _ = by(id).toggle_attribute_with_force("disabled", value);
     }
@@ -293,7 +407,36 @@ fn submit(e: Event) {
         );
         return;
     }
-    let args = if by("second-factor").hidden() {
+    let args = if !by("officer-claim").hidden() {
+        let code = input("office-code")
+            .value()
+            .trim()
+            .replace(['-', ' '], "")
+            .to_ascii_uppercase();
+        if code.len() != 16
+            || !code
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || (b'2'..=b'7').contains(&b))
+        {
+            return error("office-code", "전달받은 코드 16자리를 확인하세요.");
+        }
+        let password = (!by("office-existing").hidden()).then(|| input("office-password").value());
+        if password.as_ref().is_some_and(|s| s.is_empty()) {
+            return error(
+                "office-password",
+                "기존 학생회 업무실 비밀번호를 입력하세요.",
+            );
+        }
+        if !input("office-consent").checked() {
+            return error(
+                "office-consent",
+                "등록에 필요한 정보 사용 동의를 확인하세요.",
+            );
+        }
+        input("office-code").set_value("");
+        input("office-password").set_value("");
+        json!({"step":"officer","code":code,"password":password,"consent":true})
+    } else if by("second-factor").hidden() {
         let email = input("email");
         if email.value().trim().is_empty() || !email.check_validity() {
             return error("email", "올바른 이메일 주소를 입력하세요.");
@@ -327,7 +470,7 @@ fn authenticate(args: Value) {
         input("password").set_value("");
         label(
             "login-desc",
-            "기본 브라우저에서 연결한 Google 계정을 선택하세요.",
+            "기본 브라우저에서 본인의 Google 계정을 선택하세요.",
         );
     }
     notice("login-error", "");
@@ -339,6 +482,7 @@ fn authenticate(args: Value) {
             label("login-desc", "초대받은 계정으로 로그인하세요.");
         }
         match reply {
+            Ok(data) if data["officer"] == true => officer_screen(&data),
             Ok(data) if data["totp_required"] == true => second_factor(true),
             Ok(data) => match decode(data) {
                 Some(live) => session(Some(Account::Server(Box::new(live)))),
@@ -351,6 +495,8 @@ fn authenticate(args: Value) {
                 notice("login-error", &s);
                 focus(if google {
                     "google-login"
+                } else if !by("officer-claim").hidden() {
+                    "office-code"
                 } else if by("second-factor").hidden() {
                     "password"
                 } else {
@@ -847,6 +993,9 @@ fn action(id: &str) {
         "google-login" if !BUSY.get() && GOOGLE.get() => authenticate(json!({"step":"google"})),
         "google-cancel" => cancel_google(),
         "back" => {
+            if !by("officer").hidden() {
+                cancel_google();
+            }
             second_factor(false);
             focus("password");
         }

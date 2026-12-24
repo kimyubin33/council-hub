@@ -57,10 +57,15 @@ fn flags(p: &Value) -> String {
 }
 fn render(v: &Value) {
     let mut body = format!(
-        r#"<div class="hb-dialog"><div class="row"><div><h2>{}</h2><small>{}</small></div><button id="hb-security">비밀번호 · 2단계 인증 {}</button></div>
+        r#"<div class="hb-dialog"><div class="row"><div><h2>{}</h2><small>{}</small></div><button id="hb-security">{} · 2단계 인증 {}</button></div>
     <h3>로그인 기기</h3>"#,
         esc(&v["name"]),
         esc(&v["email"]),
+        if v["google_only"] == true {
+            "Google"
+        } else {
+            "비밀번호"
+        },
         if v["totp"] == true {
             "사용 중"
         } else {
@@ -234,6 +239,10 @@ fn save() {
     );
 }
 fn security() {
+    if PROFILE.with_borrow(|v| v["google_only"] == true) {
+        popup("계정 보안",r#"<div class="hb-dialog"><h3>Google 로그인과 2단계 인증</h3><p>로그인할 때마다 Google 계정과 인증 앱 번호를 확인합니다. 이번 임기의 직책 코드는 다시 입력할 필요가 없습니다.</p><p>인증 앱을 분실했다면 등록 담당자에게 본인 확인을 요청하세요.</p><button id="hb-personal">돌아가기</button></div>"#.into());
+        return;
+    }
     let role = VIEW.with_borrow(|s| Some(s.as_ref()?.account.live()?.space.profile.member.role));
     let google = if GOOGLE.get()
         && matches!(
